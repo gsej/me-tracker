@@ -22,23 +22,7 @@
       <p class="text-gray-500">No weights recorded yet.</p>
     </div>
   } @else {
-    <div class="flex items-center justify-between mb-2 text-sm">
-      <span class="text-gray-500">As of {{ formatDate(summary.date) }}</span>
-      <div class="flex rounded-md border border-gray-300 overflow-hidden" role="group" aria-label="Units">
-        @for (u of ['kg', '%']; track u) {
-          <button
-            type="button"
-            (click)="units = $any(u)"
-            class="px-3 py-1 focus:outline-none"
-            [class.bg-blue-500]="units === u"
-            [class.text-white]="units === u"
-            [class.text-gray-600]="units !== u"
-          >
-            {{ u }}
-          </button>
-        }
-      </div>
-    </div>
+    <h3 class="text-lg font-bold text-blue-500 text-center mb-2">Summary</h3>
     <table class="w-full">
       <thead class="bg-gray-50 border-b">
         <tr>
@@ -66,5 +50,21 @@
         }
       </tbody>
     </table>
+    <div class="flex justify-center mt-3 text-sm">
+      <div class="flex rounded-md border border-gray-300 overflow-hidden" role="group" aria-label="Units">
+        @for (u of ['kg', '%']; track u) {
+          <button
+            type="button"
+            (click)="units = $any(u)"
+            class="px-3 py-1 focus:outline-none"
+            [class.bg-blue-500]="units === u"
+            [class.text-white]="units === u"
+            [class.text-gray-600]="units !== u"
+          >
+            {{ u }}
+          </button>
+        }
+      </div>
+    </div>
   }
 }

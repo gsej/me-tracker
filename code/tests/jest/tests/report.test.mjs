@@ -44,12 +44,10 @@ describe('report', () => {
 
     const april10Record = reportData.entries.find(r => r.date.startsWith('2025-04-10'));
     expect(april10Record).toBeTruthy();
-    expect(april10Record.recordedWeight).toBe(71.0);
     expect(april10Record.averageWeight).toBe(71.0);
 
     const april11Record = reportData.entries.find(r => r.date.startsWith('2025-04-11'));
     expect(april11Record).toBeTruthy();
-    expect(april11Record.recordedWeight).toBe(71.0); // Mean of 70.5 and 71.5
     expect(april11Record.averageWeight).toBe(71.0); // Mean of 70.5 and 71.5
   });
 

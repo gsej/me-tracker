@@ -29,6 +29,7 @@
 }
 
 @let commentPopup = popup();
+@let valueReadout = readout();
 
 <div #chartWrapper class="relative w-full flex-1 min-h-0 flex flex-col">
   <!--
@@ -36,12 +37,20 @@
     e.g. landscape. CSS decides its size; uPlot is sized to match it.
   -->
   <div #chartContainer class="w-full aspect-video shrink min-h-[150px] overflow-hidden"></div>
-  <!-- uPlot mounts its legend here, directly under the chart box. -->
-  <div #legendHost class="shrink-0"></div>
-  <!-- Whatever the page puts inside <app-weight-chart>, under the legend. -->
+  <!-- Whatever the page puts inside <app-weight-chart>, under the chart. -->
   <div class="shrink-0">
     <ng-content></ng-content>
   </div>
+
+  @if (valueReadout) {
+    <div
+      class="value-readout absolute z-10 bg-white/80 rounded px-1.5 py-0.5 text-xs text-gray-700 whitespace-nowrap"
+      [style.left.px]="valueReadout.left"
+      [style.top.px]="valueReadout.top"
+    >
+      {{ valueReadout.text }}
+    </div>
+  }
 
   @if (commentPopup) {
     <div

@@ -1,10 +1,11 @@
 import { Component, ChangeDetectionStrategy } from '@angular/core';
 
 import { WeightChartComponent, ChartRange } from '../weight-chart/weight-chart.component';
+import { WeightSummaryComponent } from '../weight-summary/weight-summary.component';
 
 @Component({
   selector: 'app-chart-page',
-  imports: [WeightChartComponent],
+  imports: [WeightChartComponent, WeightSummaryComponent],
   templateUrl: './chart-page.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./chart-page.component.scss'],

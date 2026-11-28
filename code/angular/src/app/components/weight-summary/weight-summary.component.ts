@@ -40,20 +40,17 @@ export class WeightSummaryComponent implements OnInit {
 
   rows(summary: WeightSummary): DisplayRow[] {
     const pct = this.units === '%';
+    const unit = `(${this.units})`;
     return [
-      { label: 'Weight', row: summary.weight },
+      { label: 'Weight (kg)', row: summary.weight },
       { label: 'BMI', row: summary.bmi },
-      { label: 'Fat', row: pct ? summary.fatPercent : summary.fatKg },
-      { label: 'Muscle', row: pct ? summary.musclePercent : summary.muscleKg },
-      { label: 'Bone', row: pct ? summary.bonePercent : summary.boneKg },
+      { label: `Fat ${unit}`, row: pct ? summary.fatPercent : summary.fatKg },
+      { label: `Muscle ${unit}`, row: pct ? summary.musclePercent : summary.muscleKg },
+      { label: `Bone ${unit}`, row: pct ? summary.bonePercent : summary.boneKg },
     ];
   }
 
   changes(row: SummaryRow): (number | null)[] {
     return [row.oneWeekChange, row.twoWeekChange, row.fourWeekChange, row.twelveWeekChange];
-  }
-
-  formatDate(date: string): string {
-    return new Date(date).toLocaleDateString();
   }
 }

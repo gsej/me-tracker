@@ -9,21 +9,12 @@ export interface ReportComment {
   important: boolean;
 }
 
+/** One day of the report, as the chart uses it (the API sends more fields, used by the summary). */
 export interface WeightReportEntry {
   date: string;
-  recordedWeight: number;
   averageWeight: number;
-  bmi: number;
-  oneWeekChange: number;
-  twoWeekChange: number;
-  fourWeekChange: number;
-  twelveWeekChange: number;
   /** Comments from that day's weighings (empty if none). */
   comments: ReportComment[];
-  /** That day's body fat %; null on days without a fat reading. */
-  recordedFatPercent: number | null;
-  /** Moving average body fat (kg); null before the first fat reading. */
-  averageFatKg: number | null;
 }
 
 export interface WeightReport {

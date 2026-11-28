@@ -24,9 +24,6 @@ public class ReportHandler
                 var withBone = group.Where(record => record.BoneKg != null).ToList();
                 decimal? fatKg = withFat.Count > 0 ? withFat.Average(record => record.FatKg!.Value) : null;
                 decimal? fatReadingsWeight = withFat.Count > 0 ? withFat.Average(record => record.Weight) : null;
-                decimal? fatPercent = withFat.Count > 0
-                    ? Math.Round(fatKg!.Value / fatReadingsWeight!.Value * 100, 2)
-                    : null;
                 decimal? dayBoneKg = withBone.Count > 0 ? withBone.Average(record => record.BoneKg!.Value) : null;
                 return new Stage1ReportEntry(
                     group.Key,
@@ -37,7 +34,6 @@ public class ReportHandler
                         .Select(record => new ReportComment(record.Comment!, record.Important))
                         .ToList(),
                     fatKg,
-                    fatPercent,
                     fatReadingsWeight,
                     dayBoneKg);
             })
@@ -81,32 +77,14 @@ public class ReportHandler
                 .Select(entry => entry.Weight)
                 .ToList();
 
-            decimal? recordedWeight;
-            decimal movingAverageWeight;
-
-            if (previousEntries.Count == 0)
-            {
-                recordedWeight = null;
-                movingAverageWeight = Math.Round(stage2Entries.Single(e => e.Date == date.AddDays(-1)).AverageWeight, 2);
-            }
-            else
-            {
-                recordedWeight = previousEntries.Last();
-                movingAverageWeight = ExponentialMovingAverage(previousEntries, _settings.AverageWeightWindowInDays);
-            }
+            // With no weighings in the window (a long gap), carry the previous day's average.
+            var movingAverageWeight = previousEntries.Count == 0
+                ? Math.Round(stage2Entries.Single(e => e.Date == date.AddDays(-1)).AverageWeight, 2)
+                : ExponentialMovingAverage(previousEntries, _settings.AverageWeightWindowInDays);
 
             var heightInMetres = (decimal)heightInCm / 100;
 
             var bmi = Math.Round(movingAverageWeight / (heightInMetres * heightInMetres), 2);
-
-            // Every N-week change compares the same 7-day moving average at both ends:
-            // the value now against the value N weeks ago. Using a longer N*7-day trailing
-            // average for the "now" side would mix bases (the stored value N weeks ago is
-            // always the 7-day average) and can flip the sign of the reported change.
-            var oneWeekChange = CalculateLastNWeekChange(stage2Entries, date, movingAverageWeight, 1);
-            var twoWeekChange = CalculateLastNWeekChange(stage2Entries, date, movingAverageWeight, 2);
-            var fourWeekChange = CalculateLastNWeekChange(stage2Entries, date, movingAverageWeight, 4);
-            var twelveWeekChange = CalculateLastNWeekChange(stage2Entries, date, movingAverageWeight, 12);
 
             // Body fat follows the same moving average as weight, but only over days that have
             // a fat reading; with none in the window it carries the previous day's value forward
@@ -120,16 +98,10 @@ public class ReportHandler
             var dayLatestBoneKg = stage1Entries.SingleOrDefault(e => e.Date == date)?.LatestBoneKg
                                   ?? stage2Entries.LastOrDefault()?.LatestBoneKg;
 
-            var entry = new Stage2ReportEntry(date, 
-                recordedWeight, 
-                movingAverageWeight, 
-                bmi, 
-                oneWeekChange,
-                twoWeekChange,
-                fourWeekChange,
-                twelveWeekChange,
+            var entry = new Stage2ReportEntry(date,
+                movingAverageWeight,
+                bmi,
                 stage1Entries.SingleOrDefault(e => e.Date == date)?.Comments ?? [],
-                stage1Entries.SingleOrDefault(e => e.Date == date)?.FatPercent,
                 averageFatKg,
                 dayLatestBoneKg,
                 averageMuscleKg
@@ -217,15 +189,5 @@ public class ReportHandler
             average = alpha * ordered[i] + (1 - alpha) * average;
         }
         return average;
-    }
-
-    private decimal CalculateLastNWeekChange(List<Stage2ReportEntry> stage2Entries, DateOnly date, decimal movingAverageWeight, int weeks)
-    {
-        var lastWeeksEntry = stage2Entries.SingleOrDefault(e => e.Date == date.AddDays(-7 * weeks));
-
-        var weeksChange = lastWeeksEntry != null
-            ? Math.Round(movingAverageWeight - lastWeeksEntry.AverageWeight, 2)
-            : 0;
-        return weeksChange;
     }
 }

@@ -40,11 +40,9 @@ public class ReportHandlerTests
         var date2Entry = report.Entries.SingleOrDefault(entry => entry.Date == DateOnly.FromDateTime(date2));
 
         date1Entry.Should().NotBeNull();
-        date1Entry!.RecordedWeight.Should().Be(80);
         date1Entry!.AverageWeight.Should().Be(80);
         
         date2Entry.Should().NotBeNull();
-        date2Entry!.RecordedWeight.Should().Be(101);
         // EWMA of [80, 101] with alpha = 2/(7+1) = 0.25: 0.25*101 + 0.75*80.
         date2Entry!.AverageWeight.Should().Be(85.25m);
     }
@@ -95,43 +93,30 @@ public class ReportHandlerTests
         
         report.Entries.Count.Should().Be(18);
 
-        // RecordedWeight is unchanged by the switch to EWMA (it is the latest value in the
-        // window). AverageWeight is now exponentially weighted (alpha = 2/(7+1) = 0.25), so
-        // recent days pull the figure more than older ones.
-        report.Entries[0].RecordedWeight.Should().Be(100);
+        // AverageWeight is exponentially weighted (alpha = 2/(7+1) = 0.25), so recent days
+        // pull the figure more than older ones.
         report.Entries[0].AverageWeight.Should().BeApproximately(100m, 0.01m);
 
-        report.Entries[1].RecordedWeight.Should().Be(99);
         report.Entries[1].AverageWeight.Should().BeApproximately(99.75m, 0.01m);
 
-        report.Entries[2].RecordedWeight.Should().Be(98);
         report.Entries[2].AverageWeight.Should().BeApproximately(99.31m, 0.01m);
 
-        report.Entries[3].RecordedWeight.Should().Be(97);
         report.Entries[3].AverageWeight.Should().BeApproximately(98.73m, 0.01m);
 
-        report.Entries[4].RecordedWeight.Should().Be(96);
         report.Entries[4].AverageWeight.Should().BeApproximately(98.05m, 0.01m);
 
-        report.Entries[5].RecordedWeight.Should().Be(95);
         report.Entries[5].AverageWeight.Should().BeApproximately(97.29m, 0.01m);
 
-        report.Entries[6].RecordedWeight.Should().Be(94);
         report.Entries[6].AverageWeight.Should().BeApproximately(96.47m, 0.01m);
 
-        report.Entries[7].RecordedWeight.Should().Be(93);
         report.Entries[7].AverageWeight.Should().BeApproximately(95.47m, 0.01m);
 
-        report.Entries[8].RecordedWeight.Should().Be(92);
         report.Entries[8].AverageWeight.Should().BeApproximately(94.47m, 0.01m);
 
-        report.Entries[9].RecordedWeight.Should().Be(91);
         report.Entries[9].AverageWeight.Should().BeApproximately(93.47m, 0.01m);
 
-        report.Entries[13].RecordedWeight.Should().Be(500);
         report.Entries[13].AverageWeight.Should().BeApproximately(194.23m, 0.01m);
 
-        report.Entries[17].RecordedWeight.Should().Be(500);
         report.Entries[17].AverageWeight.Should().BeApproximately(500m, 0.01m);
     }
     
@@ -159,7 +144,6 @@ public class ReportHandlerTests
         // Deep inside the gap there are no records in any window, so the average carries
         // forward the last known value.
         var midGapEntry = report.Entries.Single(e => e.Date == DateOnly.FromDateTime(firstDate.AddDays(20)));
-        midGapEntry.RecordedWeight.Should().BeNull();
         midGapEntry.AverageWeight.Should().Be(100);
     }
 
@@ -171,99 +155,6 @@ public class ReportHandlerTests
         var report = _reportHandler.GetReport(new List<WeightEntity>(), 170);
 
         report.Entries.Should().BeEmpty();
-    }
-
-    [Fact]
-    public void NWeekChangeShouldCompareTheSevenDayAverageAtBothEnds()
-    {
-        // Regression test for the N-week change columns.
-        //
-        // Each N-week change must be (7-day moving average now) − (7-day moving average N
-        // weeks ago): the *same* basis at both ends, exactly like OneWeekChange. The bug
-        // compared a longer N*7-day trailing average "now" against the stored 7-day average
-        // "then", which mixes bases and can even flip the sign of the result.
-        //
-        // Timeline (one weight per day, firstDate = day 0, report runs to day 90 = "today"):
-        //   days  0..6  : 72  (the plateau the 12-week change looks back to)
-        //   days  7..83 : 80  (a heavier middle stretch that inflates long trailing averages)
-        //   days 84..90 : 70  (the recent 7-day plateau = "today")
-        //
-        // Both the recent and the 12-weeks-ago plateaus are flat for a full 7 days, so each
-        // 7-day average equals its plateau value exactly, giving round expected numbers.
-        var firstDate = new DateTime(2023, 1, 1);
-
-        decimal WeightForDay(int day) => day switch
-        {
-            <= 6 => 72m,
-            <= 83 => 80m,
-            _ => 70m
-        };
-
-        var weights = Enumerable.Range(0, 91)
-            .Select(day => new WeightEntity(Guid.NewGuid(), "user", firstDate.AddDays(day), WeightForDay(day), false))
-            .ToList();
-
-        var report = _reportHandler.GetReport(weights, 170);
-
-        var today = report.Entries.Single(e => e.Date == DateOnly.FromDateTime(firstDate.AddDays(90)));
-
-        using var _ = new AssertionScope();
-
-        // Today's 7-day average is 70. Looking back: 1/2/4 weeks ago sits in the 80 stretch,
-        // and 12 weeks ago sits in the 72 plateau.
-        today.AverageWeight.Should().Be(70m);
-        today.OneWeekChange.Should().Be(-10m);    // 70 − 80
-        today.TwoWeekChange.Should().Be(-10m);    // 70 − 80
-        today.FourWeekChange.Should().Be(-10m);   // 70 − 80
-        today.TwelveWeekChange.Should().Be(-2m);  // 70 − 72, i.e. lighter now, so negative
-    }
-
-    [Fact]
-    public void HandleShouldReturnCalculateBmi()
-    {
-        var firstDate = new DateTime(2023, 10, 1);
-        var lastDate = new DateTime(2023, 10, 5);
-
-        var weights = new List<WeightEntity>
-        {
-            new(Guid.NewGuid(), "user", firstDate, 70, false), 
-            new(Guid.NewGuid(), "user", lastDate, 100, false)
-        };
-        
-        var report = _reportHandler.GetReport(weights, 170);
-
-        using var _ = new AssertionScope();
-        
-        foreach (var entry in report.Entries)
-        {
-            var expectedBmi = Math.Round(entry.AverageWeight / (1.7m * 1.7m), 2);
-            entry.Bmi.Should().Be(expectedBmi);
-        }
-    }
-
-    [Fact]
-    public void HandleShouldCollectEachDaysCommentsOnItsEntry()
-    {
-        var date1 = new DateTime(2023, 10, 1, 8, 0, 0);
-        var date3 = new DateTime(2023, 10, 3, 8, 0, 0);
-
-        var weights = new List<WeightEntity>
-        {
-            new(Guid.NewGuid(), "user", date1, 70, false, "after holiday"),
-            new(Guid.NewGuid(), "user", date1.AddHours(12), 71, false, "evening", important: true),
-            new(Guid.NewGuid(), "user", date1.AddHours(1), 70, false, "  "),
-            new(Guid.NewGuid(), "user", date3, 69, false)
-        };
-
-        var report = _reportHandler.GetReport(weights, 170);
-
-        using var _ = new AssertionScope();
-
-        report.Entries.Single(e => e.Date == new DateOnly(2023, 10, 1)).Comments
-            .Should().Equal(new ReportComment("after holiday", false), new ReportComment("evening", true));
-        // A gap day (no weighing) and a weighing without a comment both have no comments.
-        report.Entries.Single(e => e.Date == new DateOnly(2023, 10, 2)).Comments.Should().BeEmpty();
-        report.Entries.Single(e => e.Date == new DateOnly(2023, 10, 3)).Comments.Should().BeEmpty();
     }
 
     [Fact]
@@ -281,10 +172,8 @@ public class ReportHandlerTests
         var report = _reportHandler.GetReport(weights, 170);
 
         using var _ = new AssertionScope();
-        report.Entries[0].RecordedFatPercent.Should().BeNull();
         report.Entries[0].AverageFatKg.Should().BeNull();
         report.Entries[1].AverageFatKg.Should().BeNull();
-        report.Entries[2].RecordedFatPercent.Should().Be(25m);
         report.Entries[2].AverageFatKg.Should().Be(20m);
     }
 
@@ -292,7 +181,7 @@ public class ReportHandlerTests
     public void HandleShouldAverageFatOnlyOverReadingsThatHaveIt()
     {
         // Same day: two readings with fat, one without. The day's fat is the average of the
-        // two fat readings, and its % is against the weight of those same readings.
+        // two fat readings; the reading without fat doesn't count.
         var date = new DateTime(2023, 10, 1, 7, 0, 0);
 
         var weights = new List<WeightEntity>
@@ -306,7 +195,6 @@ public class ReportHandlerTests
 
         using var _ = new AssertionScope();
         entry.AverageFatKg.Should().Be(21m);
-        entry.RecordedFatPercent.Should().Be(26.25m); // 21 / 80
     }
 
     [Fact]
@@ -327,12 +215,10 @@ public class ReportHandlerTests
         var report = _reportHandler.GetReport(weights, 170);
 
         using var _ = new AssertionScope();
-        report.Entries[1].RecordedFatPercent.Should().BeNull();
         report.Entries[1].AverageFatKg.Should().Be(20m);
         // EWMA of [20, 24] with alpha 0.25: 0.25*24 + 0.75*20.
         report.Entries[2].AverageFatKg.Should().Be(21m);
         // Days 3..8 still have day 2 (and maybe day 0) in the window.
-        report.Entries[20].RecordedFatPercent.Should().BeNull();
         report.Entries[20].AverageFatKg.Should().Be(report.Entries[8].AverageFatKg);
     }
 

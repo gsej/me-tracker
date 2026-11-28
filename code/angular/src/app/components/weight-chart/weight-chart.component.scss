@@ -10,3 +10,9 @@
   // Taps fall through to the chart, so tapping elsewhere (or the popup) closes it.
   pointer-events: none;
 }
+
+.value-readout {
+  // Anchored by its bottom edge to the plot's bottom-left corner.
+  transform: translateY(-100%);
+  pointer-events: none;
+}
