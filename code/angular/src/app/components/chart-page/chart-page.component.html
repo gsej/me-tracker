@@ -21,13 +21,13 @@
   <!-- Everything below the header scrolls vertically (needed in landscape). -->
   <div class="w-full flex-1 min-h-0 overflow-y-auto px-4 pb-4">
     <!--
-      The chart is as tall as its content (16:9 chart, legend, checkbox) but never
-      taller than the visible area: max-h-full caps it and the chart box shrinks
-      to fit (landscape). In portrait the summary follows straight after.
+      Chart card: as tall as its content (16:9 chart, checkbox) but never taller
+      than the visible area: max-h-full caps it and the chart box shrinks to fit
+      (landscape). In portrait the summary card follows straight after.
     -->
-    <div class="flex flex-col max-h-full">
+    <div class="flex flex-col max-h-full bg-white rounded-lg shadow-md p-2">
     <app-weight-chart class="min-h-0" [range]="selected.range" [importantOnly]="importantOnly">
-      <!-- Shown directly under the chart's legend. -->
+      <!-- Shown directly under the chart. -->
       <div class="flex justify-center pt-1 text-sm">
         <label class="flex items-center gap-1 text-gray-700" title="Untick to show all comments">
           <input
@@ -42,8 +42,7 @@
     </app-weight-chart>
     </div>
 
-    <section class="mt-4">
-      <h3 class="text-lg font-bold text-blue-500 text-center mb-2">Summary</h3>
+    <section class="mt-4 bg-white rounded-lg shadow-md p-3">
       <app-weight-summary></app-weight-summary>
     </section>
   </div>

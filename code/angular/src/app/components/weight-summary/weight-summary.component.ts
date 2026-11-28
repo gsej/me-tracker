@@ -53,8 +53,4 @@ export class WeightSummaryComponent implements OnInit {
   changes(row: SummaryRow): (number | null)[] {
     return [row.oneWeekChange, row.twoWeekChange, row.fourWeekChange, row.twelveWeekChange];
   }
-
-  formatDate(date: string): string {
-    return new Date(date).toLocaleDateString();
-  }
 }

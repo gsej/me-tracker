@@ -23,7 +23,7 @@
     </div>
   } @else {
     <div class="flex items-center justify-between mb-2 text-sm">
-      <span class="text-gray-500">As of {{ formatDate(summary.date) }}</span>
+      <h3 class="text-lg font-bold text-blue-500">Summary</h3>
       <div class="flex rounded-md border border-gray-300 overflow-hidden" role="group" aria-label="Units">
         @for (u of ['kg', '%']; track u) {
           <button

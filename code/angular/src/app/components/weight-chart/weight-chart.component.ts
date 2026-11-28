@@ -66,10 +66,11 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
 
   @ViewChild('chartContainer') private chartContainer?: ElementRef<HTMLDivElement>;
   @ViewChild('chartWrapper') private chartWrapper?: ElementRef<HTMLDivElement>;
-  @ViewChild('legendHost') private legendHost?: ElementRef<HTMLDivElement>;
 
   /** The comment popup currently shown, if any. */
   readonly popup = signal<CommentPopup | null>(null);
+  /** Date and weight of the point under the finger / mouse, shown while touching or hovering. */
+  readonly readout = signal<{ text: string; left: number; top: number } | null>(null);
   /** Every day with comments. */
   private allMarkers: CommentMarker[] = [];
   /** The markers shown: all of them, or only important ones (with only their important comments). */
@@ -101,6 +102,7 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
     this._importantOnly = value;
     this.markers = this.visibleMarkers();
     this.popup.set(null);
+    this.readout.set(null);
     this.chart?.redraw(false, false);
   }
 
@@ -137,6 +139,7 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
     this.drag = undefined;
     this.tap = undefined;
     this.popup.set(null);
+    this.readout.set(null);
     this.renderChart();
   }
 
@@ -268,6 +271,38 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  /**
+   * Show the date and weight of the data point nearest clientX, in the plot's
+   * bottom-left corner (clear of the comment popup, which opens near the top).
+   */
+  private updateReadoutAt(clientX: number): void {
+    const chart = this.chart;
+    const wrapper = this.chartWrapper?.nativeElement;
+    const xs = this.data?.[0];
+    const ys = this.data?.[1];
+    if (!chart || !wrapper || !xs || !ys) {
+      return;
+    }
+    const overRect = chart.over.getBoundingClientRect();
+    const idx = chart.posToIdx(clientX - overRect.left);
+    const y = idx != null && idx >= 0 && idx < xs.length ? ys[idx] : null;
+    if (y == null) {
+      this.readout.set(null);
+      return;
+    }
+    const wrapperRect = wrapper.getBoundingClientRect();
+    const date = new Date(xs[idx] * 1000).toLocaleDateString('en-GB', {
+      weekday: 'short',
+      day: 'numeric',
+      month: 'short',
+    });
+    this.readout.set({
+      text: `${date} · ${y.toFixed(1)} kg`,
+      left: overRect.left - wrapperRect.left + 4,
+      top: overRect.bottom - wrapperRect.top - 4,
+    });
+  }
+
   /** Show the popup for the marker near clientX, or hide it if there's none. */
   private updatePopupAt(clientX: number): void {
     const marker = this.markerNear(clientX);
@@ -334,7 +369,7 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
     // Let vertical scrolling through; horizontal drags come to us.
     over.style.touchAction = 'pan-y';
     // Swipes on the plot pan it rather than changing page. Only the plot area is
-    // marked, so swipes on the axes, legend and padding still change page.
+    // marked, so swipes on the axes and padding still change page.
     over.setAttribute('data-no-page-swipe', '');
 
     over.addEventListener('pointerdown', (e: PointerEvent) => {
@@ -342,6 +377,7 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
         return;
       }
       this.tap = { pointerId: e.pointerId, x: e.clientX, y: e.clientY };
+      this.updateReadoutAt(e.clientX);
       if (!this.window || !this.canPan()) {
         return;
       }
@@ -368,6 +404,10 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
       // Desktop hover (no button held): show the popup for a nearby marker.
       if (e.pointerType === 'mouse' && !this.drag && !this.tap) {
         this.updatePopupAt(e.clientX);
+      }
+      // The readout follows the mouse, or a finger that's on the chart.
+      if (e.pointerType === 'mouse' || e.buttons > 0) {
+        this.updateReadoutAt(e.clientX);
       }
       const drag = this.drag;
       const extent = this.dataExtent();
@@ -396,17 +436,23 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
         this.tap = undefined;
         this.updatePopupAt(e.clientX);
       }
+      // On touch the readout only shows while the finger is down.
+      if (e.pointerType !== 'mouse') {
+        this.readout.set(null);
+      }
       endDrag(e);
     });
     over.addEventListener('pointercancel', (e: PointerEvent) => {
       if (this.tap?.pointerId === e.pointerId) {
         this.tap = undefined;
       }
+      this.readout.set(null);
       endDrag(e);
     });
     over.addEventListener('pointerleave', (e: PointerEvent) => {
       if (e.pointerType === 'mouse' && !this.drag) {
         this.popup.set(null);
+        this.readout.set(null);
       }
     });
   }
@@ -444,9 +490,8 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
       scales: { x: { time: true } },
       // No drag-to-zoom: dragging pans the window instead.
       cursor: { drag: { x: false, y: false, setScale: false } },
-      // Keep the legend out of the chart box, so the box holds only the plot and
-      // CSS can size it; the legend (and anything under it) follows in normal flow.
-      legend: { mount: (_u, el) => this.legendHost?.nativeElement.appendChild(el) },
+      // No legend: the date and weight show in a readout while touching / hovering.
+      legend: { show: false },
       hooks: { draw: [(u) => this.drawMarkers(u)] },
       series: [
         {
@@ -497,6 +542,7 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
       if (this.chart) {
         this.chart.setSize(this.currentSize());
         this.popup.set(null);
+        this.readout.set(null);
       }
     });
     this.resizeObserver.observe(this.chartContainer.nativeElement);
