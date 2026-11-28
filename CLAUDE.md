@@ -96,8 +96,16 @@ The service worker is off in `ng serve`, so the banner never shows in local dev.
   in backup/restore; older backups restore them as `NULL`. `/api/report` gives each
   day a `recordedFatPercent` (that day's readings only) and an `averageFatKg`
   (moving average over days with fat, carried across gaps, `null` before the first
-  reading). Muscle = weight − fat − bone, which the Withings figures confirm. It isn't
-  reported yet; when it is, use the most recent bone reading on or before each day.
+  reading). Each report day also has `latestBoneKg` (the most recent bone reading on
+  or before it; never averaged) and `averageMuscleKg`. Muscle = weight − fat − bone,
+  which the Withings figures confirm. It's worked out per day with a fat reading,
+  using that day's fat readings' weight and the current bone, then averaged like fat.
+- **`GET /api/report/summary`** (the Summary page) is built from the report by
+  `ReportHandler.GetSummary`. It gives the latest day's Weight, BMI, Fat, Muscle and
+  Bone with their 1/2/4/12-week changes, plus `*Percent` rows: kg ÷ that day's average
+  weight, with changes in percentage points. A change is `null` when there's no value
+  that far back (unlike the report's N-week columns, which show `0`). With no weights
+  it returns 204. The same scale fudge as `/api/report` applies.
 - **Schema changes use a guarded `ALTER TABLE`, not a migration framework** —
   `WeightRepository.EnsureTablesExist` adds any missing column idempotently
   (checking `PRAGMA table_info` first), so a deployed database picks up new columns
