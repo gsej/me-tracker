@@ -16,7 +16,6 @@ import { UpdateBannerComponent } from './components/update-banner/update-banner.
 import { InputPageComponent } from './components/input-page/input-page.component';
 import { HistoryPageComponent } from './components/history-page/history-page.component';
 import { ReportPageComponent } from './components/report-page/report-page.component';
-import { SummaryPageComponent } from './components/summary-page/summary-page.component';
 import { ChartPageComponent } from './components/chart-page/chart-page.component';
 
 @Component({
@@ -26,7 +25,6 @@ import { ChartPageComponent } from './components/chart-page/chart-page.component
     InputPageComponent,
     HistoryPageComponent,
     ReportPageComponent,
-    SummaryPageComponent,
     ChartPageComponent,
     PiComponent,
     UpdateBannerComponent,
@@ -41,7 +39,7 @@ export class AppComponent implements AfterViewInit {
   public apiGitHash: string = '…';
 
   currentPage: number = 0;
-  totalPages: number = 5;
+  totalPages: number = 4;
   startX: number = 0;
 
   // The horizontally-scrollable element (if any) under the finger when a swipe starts.
@@ -55,7 +53,7 @@ export class AppComponent implements AfterViewInit {
 
   isInitialLoad: boolean = true;
 
-  pageNames: string[] = ['input', 'history', 'report', 'summary', 'chart'];
+  pageNames: string[] = ['input', 'history', 'report', 'chart'];
 
   @ViewChild('pagesContainer') pagesContainer!: ElementRef;
 
