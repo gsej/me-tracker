@@ -67,9 +67,9 @@ public class WeightController : ControllerBase
         var weightId = Guid.NewGuid();
         var userId = (string)_httpContextAccessor.HttpContext!.Items[ApiKeyAuthFilter.UserIdKeyname]!;
         // Body fat arrives as the % the scale shows; store it as kg of this reading's weight.
-        // Bone isn't accepted here: for now it's set only via backup/restore.
+        // Bone mass is an occasional reading in kg, stored as sent.
         var fatKg = request.BodyFatPercent * request.Weight / 100;
-        var entity = new WeightEntity(weightId, userId, request.Date, request.Weight, false, request.Comment, request.Important, fatKg);
+        var entity = new WeightEntity(weightId, userId, request.Date, request.Weight, false, request.Comment, request.Important, fatKg, request.BoneKg);
         await _weightRepository.AddAsync(entity);
         Response.Headers.Append("Location", $"/api/weight/{weightId}");
         return CreatedAtAction(nameof(GetWeightRecord), new { weightId }, null);

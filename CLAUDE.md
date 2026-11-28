@@ -90,8 +90,9 @@ The service worker is off in `ng serve`, so the banner never shows in local dev.
 - **Body composition readings live on the weight row**: nullable `FatKg` and
   `BoneKg` columns. Weight is on every row, fat on some, bone only occasionally.
   Fat is entered as a % (`BodyFatPercent` on `POST /api/weight`, 1–75) and stored
-  as kg of that row's weight. Bone has no UI and isn't accepted on POST: it's set
-  only by editing a backup and restoring it. `PUT` leaves both untouched. Both are
+  as kg of that row's weight. Bone is an occasional reading in kg (`BoneKg` on
+  `POST`, 0.5–10), entered via "+ Add bone mass" on the main screen (it can also be
+  set by editing a backup and restoring it). `PUT` leaves both untouched. Both are
   in backup/restore; older backups restore them as `NULL`. `/api/report` gives each
   day a `recordedFatPercent` (that day's readings only) and an `averageFatKg`
   (moving average over days with fat, carried across gaps, `null` before the first

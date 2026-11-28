@@ -13,7 +13,7 @@ export interface WeightRecord {
   important: boolean;
   /** Body fat in kg; null/absent when not measured. */
   fatKg?: number | null;
-  /** Bone mass in kg (an occasional reading, set via backup/restore); null/absent when not measured. */
+  /** Bone mass in kg (an occasional reading); null/absent when not measured. */
   boneKg?: number | null;
 }
 
@@ -76,13 +76,14 @@ export class WeightService {
       });
   }
 
-  addWeightRecord(weight: number, comment?: string, important = false, bodyFatPercent?: number): Observable<void> {
+  addWeightRecord(weight: number, comment?: string, important = false, bodyFatPercent?: number, boneKg?: number): Observable<void> {
     const payload = {
       weight: weight,
       date: new Date(),
       comment: comment,
       important: !!comment && important,
-      bodyFatPercent: bodyFatPercent ?? null
+      bodyFatPercent: bodyFatPercent ?? null,
+      boneKg: boneKg ?? null
     };
 
     return this.http.post<void>(`${this.apiUrl}/api/weight`, payload)

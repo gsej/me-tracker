@@ -39,6 +39,6 @@ public class WeightEntity
     /// <summary>Body fat in kg (entered as a %, converted using this row's weight). Null when not measured.</summary>
     public decimal? FatKg { get; set; }
 
-    /// <summary>Bone mass in kg — an occasional reading, set only via backup/restore for now. Null when not measured.</summary>
+    /// <summary>Bone mass in kg — an occasional reading. Null when not measured.</summary>
     public decimal? BoneKg { get; set; }
 }
