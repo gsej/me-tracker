@@ -3,13 +3,13 @@ import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { WeightChartComponent, ChartRange } from '../weight-chart/weight-chart.component';
 
 @Component({
-  selector: 'app-page-4',
+  selector: 'app-chart-page',
   imports: [WeightChartComponent],
-  templateUrl: './page-4.component.html',
+  templateUrl: './chart-page.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  styleUrls: ['./page-4.component.scss'],
+  styleUrls: ['./chart-page.component.scss'],
 })
-export class Page4Component {
+export class ChartPageComponent {
   readonly rangeOptions: { label: string; range: ChartRange }[] = [
     { label: '1W', range: { days: 7 } },
     { label: '1M', range: { months: 1 } },

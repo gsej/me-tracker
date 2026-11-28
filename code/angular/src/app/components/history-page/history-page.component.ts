@@ -3,12 +3,12 @@ import { Component, ChangeDetectionStrategy } from '@angular/core';
 import { WeightRecordsComponent } from '../weight-records/weight-records.component';
 
 @Component({
-  selector: 'app-page-2',
+  selector: 'app-history-page',
   imports: [WeightRecordsComponent],
-  templateUrl: './page-2.component.html',
+  templateUrl: './history-page.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  styleUrls: ['./page-2.component.scss'],
+  styleUrls: ['./history-page.component.scss'],
 })
-export class Page2Component {
+export class HistoryPageComponent {
   // This component now only acts as a container
 }
