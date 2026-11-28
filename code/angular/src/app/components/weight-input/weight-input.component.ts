@@ -19,8 +19,7 @@ export class WeightInputComponent {
   weightForm: FormGroup;
   status: string | null = null;
   errorStatusCode: string | null = null;
-  showNote = false;
-  showBone = false;
+  showMore = false;
   private successTimer: any;
 
   constructor(
@@ -36,12 +35,12 @@ export class WeightInputComponent {
     });
   }
 
-  toggleNote() {
-    this.showNote = !this.showNote;
-  }
-
-  toggleBone() {
-    this.showBone = !this.showBone;
+  /** Shows or hides the note and bone mass fields. Hiding clears them, so nothing unseen is submitted. */
+  toggleMore() {
+    this.showMore = !this.showMore;
+    if (!this.showMore) {
+      this.weightForm.patchValue({ comment: '', important: false, boneKg: '' });
+    }
   }
 
   /** An optional numeric field's value, or undefined when left empty. */
@@ -71,8 +70,7 @@ export class WeightInputComponent {
           this.status = 'Success';
           this.errorStatusCode = null;
           this.weightForm.reset();
-          this.showNote = false;
-          this.showBone = false;
+          this.showMore = false;
           this.clearStatusAfterDelay();
         },
         error: (error) => {
