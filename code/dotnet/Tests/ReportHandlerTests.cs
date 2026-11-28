@@ -335,4 +335,137 @@ public class ReportHandlerTests
         report.Entries[20].RecordedFatPercent.Should().BeNull();
         report.Entries[20].AverageFatKg.Should().Be(report.Entries[8].AverageFatKg);
     }
+
+    [Fact]
+    public void HandleShouldCarryTheLatestBoneReadingForward()
+    {
+        var firstDate = new DateTime(2023, 10, 1);
+
+        var weights = new List<WeightEntity>
+        {
+            new(Guid.NewGuid(), "user", firstDate, 80, false),
+            new(Guid.NewGuid(), "user", firstDate.AddDays(1), 80, false, boneKg: 3.2m),
+            // Day 2 is a gap day (no weighing); day 3 has no bone reading.
+            new(Guid.NewGuid(), "user", firstDate.AddDays(3), 80, false),
+            new(Guid.NewGuid(), "user", firstDate.AddDays(4), 80, false, boneKg: 3.0m),
+        };
+
+        var report = _reportHandler.GetReport(weights, 170);
+
+        report.Entries.Select(e => e.LatestBoneKg).Should().Equal(null, 3.2m, 3.2m, 3.2m, 3.0m);
+    }
+
+    [Fact]
+    public void HandleShouldWorkOutMuscleFromWeightFatAndTheCurrentBone()
+    {
+        var firstDate = new DateTime(2023, 10, 1);
+
+        var weights = new List<WeightEntity>
+        {
+            // Fat but no bone yet: no muscle.
+            new(Guid.NewGuid(), "user", firstDate, 80, false, fatKg: 20m),
+            // Bone arrives: muscle = 80 − 20 − 3 = 57.
+            new(Guid.NewGuid(), "user", firstDate.AddDays(1), 80, false, fatKg: 20m, boneKg: 3m),
+            // Later fat readings use that bone: 84 − 20 − 3 = 61.
+            new(Guid.NewGuid(), "user", firstDate.AddDays(2), 84, false, fatKg: 20m),
+            // A day without fat doesn't pull the muscle average.
+            new(Guid.NewGuid(), "user", firstDate.AddDays(3), 100, false),
+        };
+
+        var report = _reportHandler.GetReport(weights, 170);
+
+        using var _ = new AssertionScope();
+        report.Entries[0].AverageMuscleKg.Should().BeNull();
+        report.Entries[1].AverageMuscleKg.Should().Be(57m);
+        // EWMA of [57, 61] with alpha 0.25: 0.25*61 + 0.75*57.
+        report.Entries[2].AverageMuscleKg.Should().Be(58m);
+        report.Entries[3].AverageMuscleKg.Should().Be(58m);
+    }
+
+    [Fact]
+    public void HandleShouldUseOnlyTheFatReadingsWeightForMuscle()
+    {
+        // Two readings on one day, only one with fat: muscle uses that reading's weight.
+        var date = new DateTime(2023, 10, 1, 7, 0, 0);
+
+        var weights = new List<WeightEntity>
+        {
+            new(Guid.NewGuid(), "user", date, 80, false, fatKg: 20m, boneKg: 3m),
+            new(Guid.NewGuid(), "user", date.AddHours(12), 82, false),
+        };
+
+        var entry = _reportHandler.GetReport(weights, 170).Entries.Single();
+
+        entry.AverageMuscleKg.Should().Be(57m);
+    }
+
+    [Fact]
+    public void SummaryShouldBeNullForAnEmptyReport()
+    {
+        _reportHandler.GetSummary(new WeightReport()).Should().BeNull();
+    }
+
+    [Fact]
+    public void SummaryShouldGiveTheLatestValuesAndTheirChanges()
+    {
+        // 85 days of steadily falling weight (100 → 83.2), so every look-back exists, with a
+        // constant fat/bone reading only on the last 8 days.
+        var firstDate = new DateTime(2023, 1, 1);
+        var weights = Enumerable.Range(0, 85)
+            .Select(day => day >= 77
+                ? new WeightEntity(Guid.NewGuid(), "user", firstDate.AddDays(day), 100 - day * 0.2m, false, fatKg: 20m, boneKg: 3m)
+                : new WeightEntity(Guid.NewGuid(), "user", firstDate.AddDays(day), 100 - day * 0.2m, false))
+            .ToList();
+
+        var report = _reportHandler.GetReport(weights, 170);
+        var summary = _reportHandler.GetSummary(report)!;
+
+        var latest = report.Entries[^1];
+        decimal Change(Func<Stage2ReportEntry, decimal> value, int weeks) =>
+            Math.Round(value(latest) - value(report.Entries[^(1 + 7 * weeks)]), 2);
+
+        using var _ = new AssertionScope();
+        summary.Date.Should().Be(latest.Date);
+
+        summary.Weight.Now.Should().Be(Math.Round(latest.AverageWeight, 2));
+        summary.Weight.OneWeekChange.Should().Be(Change(e => e.AverageWeight, 1));
+        summary.Weight.TwoWeekChange.Should().Be(Change(e => e.AverageWeight, 2));
+        summary.Weight.FourWeekChange.Should().Be(Change(e => e.AverageWeight, 4));
+        summary.Weight.TwelveWeekChange.Should().Be(Change(e => e.AverageWeight, 12));
+        summary.Bmi.FourWeekChange.Should().Be(Change(e => e.Bmi, 4));
+
+        // Fat started 7 days ago, so only the 1-week change exists; the rest are null.
+        summary.FatKg.Now.Should().Be(20m);
+        summary.FatKg.OneWeekChange.Should().Be(0m);
+        summary.FatKg.TwoWeekChange.Should().BeNull();
+        summary.FatKg.TwelveWeekChange.Should().BeNull();
+        summary.BoneKg.Now.Should().Be(3m);
+        summary.MuscleKg.Now.Should().Be(Math.Round(latest.AverageMuscleKg!.Value, 2));
+    }
+
+    [Fact]
+    public void SummaryPercentRowsShouldBeAShareOfTheAverageWeightWithChangesInPoints()
+    {
+        // A flat 80 kg throughout, so % figures are exact: fat goes 20 → 16 kg (25% → 20%).
+        var firstDate = new DateTime(2023, 1, 1);
+        var weights = Enumerable.Range(0, 15)
+            .Select(day => new WeightEntity(Guid.NewGuid(), "user", firstDate.AddDays(day), 80, false,
+                fatKg: day < 7 ? 20m : 16m, boneKg: 4m))
+            .ToList();
+
+        var summary = _reportHandler.GetSummary(_reportHandler.GetReport(weights, 170))!;
+        var report = _reportHandler.GetReport(weights, 170);
+        var weekAgo = report.Entries[^8];
+
+        using var _ = new AssertionScope();
+        summary.BonePercent.Now.Should().Be(5m);              // 4 / 80
+        summary.BonePercent.OneWeekChange.Should().Be(0m);
+        summary.FatPercent.Now.Should().Be(Math.Round(report.Entries[^1].AverageFatKg!.Value / 80 * 100, 2));
+        summary.FatPercent.OneWeekChange.Should().Be(
+            Math.Round((report.Entries[^1].AverageFatKg!.Value - weekAgo.AverageFatKg!.Value) / 80 * 100, 2));
+        summary.MusclePercent.Now.Should().Be(Math.Round(report.Entries[^1].AverageMuscleKg!.Value / 80 * 100, 2));
+        // Fat + muscle + bone = weight, so the three % figures add up to 100.
+        (summary.FatPercent.Now + summary.MusclePercent.Now + summary.BonePercent.Now)
+            .Should().BeApproximately(100m, 0.02m);
+    }
 }

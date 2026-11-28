@@ -81,4 +81,48 @@ public class HealthAndReportApiTests : IDisposable
         report!.Entries.Should().ContainSingle();
         report.Entries[0].AverageWeight.Should().Be(90m);
     }
+
+    [Fact]
+    public async Task Summary_ForUserWithNoWeights_ReturnsNoContent()
+    {
+        var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
+
+        var response = await client.GetAsync("/api/report/summary");
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task Summary_ReturnsTheLatestFiguresForThatUserOnly()
+    {
+        var alice = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
+        var bob = _factory.CreateClientWithKey(ApiTestFactory.BobKey);
+
+        await alice.PostAsJsonAsync("/api/weight",
+            new CreateWeightRecordRequest(new DateTime(2025, 1, 15), 80m, BodyFatPercent: 25m, BoneKg: 3m));
+        await bob.PostAsJsonAsync("/api/weight",
+            new CreateWeightRecordRequest(new DateTime(2025, 1, 15), 100m));
+
+        var aliceSummary = await alice.GetFromJsonAsync<WeightSummary>("/api/report/summary");
+        var bobSummary = await bob.GetFromJsonAsync<WeightSummary>("/api/report/summary");
+
+        using var _ = new AwesomeAssertions.Execution.AssertionScope();
+        aliceSummary!.Weight.Now.Should().Be(80m);
+        aliceSummary.FatKg.Now.Should().Be(20m);
+        aliceSummary.MuscleKg.Now.Should().Be(57m);
+        aliceSummary.BoneKg.Now.Should().Be(3m);
+        aliceSummary.Weight.OneWeekChange.Should().BeNull();
+        bobSummary!.Weight.Now.Should().Be(100m);
+        bobSummary.FatKg.Now.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Summary_WithoutApiKey_ReturnsUnauthorized()
+    {
+        var client = _factory.CreateClientWithKey(null);
+
+        var response = await client.GetAsync("/api/report/summary");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
 }

@@ -28,7 +28,13 @@ public class ReportController : ControllerBase
     }
      
     [HttpGet]
-    public async Task<WeightReport> Get()
+    public Task<WeightReport> Get() => BuildReportAsync();
+
+    /// <summary>The latest figures and their 1/2/4/12-week changes; 204 No Content with no weights.</summary>
+    [HttpGet("summary")]
+    public async Task<WeightSummary?> GetSummary() => _reportHandler.GetSummary(await BuildReportAsync());
+
+    private async Task<WeightReport> BuildReportAsync()
     {
         var userId = (string)_httpContextAccessor.HttpContext!.Items[ApiKeyAuthFilter.UserIdKeyname]!;
         var weights = await _weightRepository.GetAllAsync(userId);

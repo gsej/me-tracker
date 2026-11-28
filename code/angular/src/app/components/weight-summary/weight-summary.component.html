@@ -1,0 +1,70 @@
+@let error = error$ | async;
+@let isLoading = isLoading$ | async;
+@let summary = weightSummary$ | async;
+
+@if (error) {
+  <div
+    class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4"
+  >
+    <p>{{ error }}</p>
+    <button
+      class="mt-2 bg-red-500 hover:bg-red-600 text-white py-1 px-3 rounded text-sm"
+      (click)="onRetry()"
+    >
+      Try Again
+    </button>
+  </div>
+}
+
+@if (!isLoading && !error) {
+  @if (!summary) {
+    <div class="text-center py-4">
+      <p class="text-gray-500">No weights recorded yet.</p>
+    </div>
+  } @else {
+    <div class="flex items-center justify-between mb-2 text-sm">
+      <span class="text-gray-500">As of {{ formatDate(summary.date) }}</span>
+      <div class="flex rounded-md border border-gray-300 overflow-hidden" role="group" aria-label="Units">
+        @for (u of ['kg', '%']; track u) {
+          <button
+            type="button"
+            (click)="units = $any(u)"
+            class="px-3 py-1 focus:outline-none"
+            [class.bg-blue-500]="units === u"
+            [class.text-white]="units === u"
+            [class.text-gray-600]="units !== u"
+          >
+            {{ u }}
+          </button>
+        }
+      </div>
+    </div>
+    <table class="w-full">
+      <thead class="bg-gray-50 border-b">
+        <tr>
+          <th class="px-2 py-3"></th>
+          @for (h of ['Now', '1 wk', '2 wk', '4 wk', '12 wk']; track h) {
+            <th class="px-2 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider whitespace-nowrap">
+              {{ h }}
+            </th>
+          }
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-200">
+        @for (r of rows(summary); track r.label) {
+          <tr>
+            <td class="px-2 py-3 text-sm font-medium text-gray-700">{{ r.label }}</td>
+            <td class="px-2 py-3 text-sm text-gray-900 text-right whitespace-nowrap">
+              {{ r.row.now == null ? '—' : (r.row.now | number: "1.1-1") }}
+            </td>
+            @for (c of changes(r.row); track $index) {
+              <td class="px-2 py-3 text-sm text-gray-900 text-right whitespace-nowrap">
+                {{ c == null ? '—' : (c > 0 ? '+' : '') + (c | number: "1.1-1") }}
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  }
+}
