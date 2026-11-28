@@ -13,19 +13,19 @@ import { SettingsService } from './settings/settings.service';
 import { HealthService } from './services/health.service';
 import { PiComponent } from './components/pi/pi.component';
 import { UpdateBannerComponent } from './components/update-banner/update-banner.component';
-import { Page1Component } from './components/page-1/page-1.component';
-import { Page2Component } from './components/page-2/page-2.component';
-import { Page3Component } from './components/page-3/page-3.component';
-import { Page4Component } from './components/page-4/page-4.component';
+import { InputPageComponent } from './components/input-page/input-page.component';
+import { HistoryPageComponent } from './components/history-page/history-page.component';
+import { ReportPageComponent } from './components/report-page/report-page.component';
+import { ChartPageComponent } from './components/chart-page/chart-page.component';
 
 @Component({
   selector: 'app-root',
   imports: [
     ReactiveFormsModule,
-    Page1Component,
-    Page2Component,
-    Page3Component,
-    Page4Component,
+    InputPageComponent,
+    HistoryPageComponent,
+    ReportPageComponent,
+    ChartPageComponent,
     PiComponent,
     UpdateBannerComponent,
   ],
