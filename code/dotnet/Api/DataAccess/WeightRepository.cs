@@ -32,6 +32,8 @@ namespace Api.DataAccess
 
             AddColumnIfMissing(connection, "Comment", "TEXT");
             AddColumnIfMissing(connection, "Important", "INTEGER NOT NULL DEFAULT 0");
+            AddColumnIfMissing(connection, "FatKg", "TEXT");
+            AddColumnIfMissing(connection, "BoneKg", "TEXT");
         }
 
         /// <summary>
@@ -68,7 +70,7 @@ namespace Api.DataAccess
             using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
             var command = connection.CreateCommand();
-            command.CommandText = "SELECT WeightId, UserId, Date, Weight, Deleted, Comment, Important FROM Weights WHERE UserId = $userId AND Deleted = 0";
+            command.CommandText = "SELECT WeightId, UserId, Date, Weight, Deleted, Comment, Important, FatKg, BoneKg FROM Weights WHERE UserId = $userId AND Deleted = 0";
             command.Parameters.AddWithValue("$userId", userId);
 
             var results = new List<WeightEntity>();
@@ -88,7 +90,7 @@ namespace Api.DataAccess
             using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
             var command = connection.CreateCommand();
-            command.CommandText = "SELECT WeightId, UserId, Date, Weight, Deleted, Comment, Important FROM Weights";
+            command.CommandText = "SELECT WeightId, UserId, Date, Weight, Deleted, Comment, Important, FatKg, BoneKg FROM Weights";
 
             var results = new List<WeightEntity>();
             using var reader = await command.ExecuteReaderAsync();
@@ -104,7 +106,7 @@ namespace Api.DataAccess
             using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
             var command = connection.CreateCommand();
-            command.CommandText = "SELECT WeightId, UserId, Date, Weight, Deleted, Comment, Important FROM Weights WHERE WeightId = $weightId AND UserId = $userId AND Deleted = 0";
+            command.CommandText = "SELECT WeightId, UserId, Date, Weight, Deleted, Comment, Important, FatKg, BoneKg FROM Weights WHERE WeightId = $weightId AND UserId = $userId AND Deleted = 0";
             command.Parameters.AddWithValue("$weightId", weightId.ToString());
             command.Parameters.AddWithValue("$userId", userId);
 
@@ -121,7 +123,7 @@ namespace Api.DataAccess
             using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
             var command = connection.CreateCommand();
-            command.CommandText = "INSERT INTO Weights (WeightId, UserId, Date, Weight, Deleted, Comment, Important) VALUES ($weightId, $userId, $date, $weight, $deleted, $comment, $important)";
+            command.CommandText = "INSERT INTO Weights (WeightId, UserId, Date, Weight, Deleted, Comment, Important, FatKg, BoneKg) VALUES ($weightId, $userId, $date, $weight, $deleted, $comment, $important, $fatKg, $boneKg)";
             command.Parameters.AddWithValue("$weightId", entity.WeightId.ToString());
             command.Parameters.AddWithValue("$userId", entity.UserId);
             command.Parameters.AddWithValue("$date", ToUtc(entity.Date).ToString("O"));
@@ -129,6 +131,8 @@ namespace Api.DataAccess
             command.Parameters.AddWithValue("$deleted", entity.Deleted ? 1 : 0);
             command.Parameters.AddWithValue("$comment", (object?)NormaliseComment(entity.Comment) ?? DBNull.Value);
             command.Parameters.AddWithValue("$important", NormaliseImportant(entity) ? 1 : 0);
+            command.Parameters.AddWithValue("$fatKg", ToDbDecimal(entity.FatKg));
+            command.Parameters.AddWithValue("$boneKg", ToDbDecimal(entity.BoneKg));
             await command.ExecuteNonQueryAsync();
         }
 
@@ -137,12 +141,14 @@ namespace Api.DataAccess
             using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
             var command = connection.CreateCommand();
-            command.CommandText = "UPDATE Weights SET Date = $date, Weight = $weight, Deleted = $deleted, Comment = $comment, Important = $important WHERE WeightId = $weightId";
+            command.CommandText = "UPDATE Weights SET Date = $date, Weight = $weight, Deleted = $deleted, Comment = $comment, Important = $important, FatKg = $fatKg, BoneKg = $boneKg WHERE WeightId = $weightId";
             command.Parameters.AddWithValue("$date", ToUtc(entity.Date).ToString("O"));
             command.Parameters.AddWithValue("$weight", entity.Weight.ToString(CultureInfo.InvariantCulture));
             command.Parameters.AddWithValue("$deleted", entity.Deleted ? 1 : 0);
             command.Parameters.AddWithValue("$comment", (object?)NormaliseComment(entity.Comment) ?? DBNull.Value);
             command.Parameters.AddWithValue("$important", NormaliseImportant(entity) ? 1 : 0);
+            command.Parameters.AddWithValue("$fatKg", ToDbDecimal(entity.FatKg));
+            command.Parameters.AddWithValue("$boneKg", ToDbDecimal(entity.BoneKg));
             command.Parameters.AddWithValue("$weightId", entity.WeightId.ToString());
             await command.ExecuteNonQueryAsync();
         }
@@ -172,9 +178,18 @@ namespace Api.DataAccess
                 decimal.Parse(reader.GetString(3), CultureInfo.InvariantCulture),
                 reader.GetInt32(4) != 0,
                 reader.IsDBNull(5) ? null : reader.GetString(5),
-                reader.GetInt32(6) != 0
+                reader.GetInt32(6) != 0,
+                FromDbDecimal(reader, 7),
+                FromDbDecimal(reader, 8)
             );
         }
+
+        // Optional decimals are stored like Weight (invariant-culture TEXT), with NULL for "not measured".
+        private static object ToDbDecimal(decimal? value) =>
+            value?.ToString(CultureInfo.InvariantCulture) ?? (object)DBNull.Value;
+
+        private static decimal? FromDbDecimal(SqliteDataReader reader, int ordinal) =>
+            reader.IsDBNull(ordinal) ? null : decimal.Parse(reader.GetString(ordinal), CultureInfo.InvariantCulture);
 
         /// <summary>
         /// Normalises a comment so that empty or whitespace-only text is stored as NULL

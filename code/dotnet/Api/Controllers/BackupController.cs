@@ -33,7 +33,9 @@ public class BackupController : ControllerBase
                 entity.Weight,
                 entity.Deleted,
                 entity.Comment,
-                entity.Important))
+                entity.Important,
+                entity.FatKg,
+                entity.BoneKg))
             .OrderBy(record => record.Date);
 
         return new Backup(users, weightRecords);
@@ -69,7 +71,9 @@ public class BackupController : ControllerBase
                 weightRecord.Weight,
                 weightRecord.Deleted,
                 weightRecord.Comment,
-                weightRecord.Important));
+                weightRecord.Important,
+                weightRecord.FatKg,
+                weightRecord.BoneKg));
         }
 
         return Ok();

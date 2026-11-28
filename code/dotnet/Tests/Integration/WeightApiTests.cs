@@ -205,6 +205,65 @@ public class WeightApiTests : IDisposable
     }
 
     [Fact]
+    public async Task PostWithBodyFatPercent_StoresFatAsKgAndNoBone()
+    {
+        var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
+
+        await client.PostAsJsonAsync("/api/weight",
+            new CreateWeightRecordRequest(new DateTime(2025, 1, 15), 80m, BodyFatPercent: 25m));
+
+        var record = (await client.GetFromJsonAsync<WeightsCollection>("/api/weights"))!
+            .WeightRecords!.Single();
+
+        using var _ = new AssertionScope();
+        record.FatKg.Should().Be(20m);
+        record.BoneKg.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task PostWithoutBodyFatPercent_YieldsNoFat()
+    {
+        var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
+
+        await client.PostAsJsonAsync("/api/weight",
+            new CreateWeightRecordRequest(new DateTime(2025, 1, 15), 80m));
+
+        var record = (await client.GetFromJsonAsync<WeightsCollection>("/api/weights"))!
+            .WeightRecords!.Single();
+
+        record.FatKg.Should().BeNull();
+    }
+
+    [Theory]
+    [InlineData(0.5)]
+    [InlineData(75.1)]
+    public async Task Post_WithOutOfRangeBodyFatPercent_ReturnsBadRequest(double percent)
+    {
+        var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
+
+        var response = await client.PostAsJsonAsync("/api/weight",
+            new CreateWeightRecordRequest(new DateTime(2025, 1, 15), 80m, BodyFatPercent: (decimal)percent));
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task Put_LeavesFatUntouched()
+    {
+        var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
+        await client.PostAsJsonAsync("/api/weight",
+            new CreateWeightRecordRequest(new DateTime(2025, 1, 15), 80m, BodyFatPercent: 25m));
+        var record = (await client.GetFromJsonAsync<WeightsCollection>("/api/weights"))!
+            .WeightRecords!.Single();
+
+        await client.PutAsJsonAsync($"/api/weight/{record.WeightId}", new UpdateWeightRecordRequest("a note"));
+
+        var updated = (await client.GetFromJsonAsync<WeightsCollection>("/api/weights"))!
+            .WeightRecords!.Single();
+        updated.FatKg.Should().Be(20m);
+    }
+
+    [Fact]
     public async Task Post_WithOverlongComment_ReturnsBadRequest()
     {
         var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);

@@ -30,6 +30,7 @@ export class WeightInputComponent {
       weight: ['', [Validators.required, Validators.min(0)]],
       comment: ['', [Validators.maxLength(200)]],
       important: [false],
+      bodyFat: ['', [Validators.min(1), Validators.max(75)]],
     });
   }
 
@@ -51,8 +52,10 @@ export class WeightInputComponent {
       const weight = this.weightForm.value.weight;
       const comment = this.weightForm.value.comment?.trim() || undefined;
       const important = !!this.weightForm.value.important;
+      const bodyFatValue = this.weightForm.value.bodyFat;
+      const bodyFat = bodyFatValue === '' || bodyFatValue == null ? undefined : Number(bodyFatValue);
 
-      this.weightService.addWeightRecord(weight, comment, important).subscribe({
+      this.weightService.addWeightRecord(weight, comment, important, bodyFat).subscribe({
         next: () => {
           this.status = 'Success';
           this.errorStatusCode = null;

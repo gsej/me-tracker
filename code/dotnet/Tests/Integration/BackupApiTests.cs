@@ -93,6 +93,54 @@ public class BackupApiTests : IDisposable
     }
 
     [Fact]
+    public async Task Restore_RoundTripsFatAndBone()
+    {
+        // Bone is set only via backup/restore for now, so this is its only way in.
+        var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
+
+        await client.PostAsJsonAsync("/api/backup/restore", new Backup(
+            new[] { new User(ApiTestFactory.AliceUserId, 180) },
+            new[]
+            {
+                new WeightRecord(Guid.NewGuid(), ApiTestFactory.AliceUserId, new DateTime(2025, 1, 1), 80m, false, FatKg: 20m, BoneKg: 3.2m),
+                new WeightRecord(Guid.NewGuid(), ApiTestFactory.AliceUserId, new DateTime(2025, 1, 2), 81m, false),
+            }));
+
+        var backup = await client.GetFromJsonAsync<Backup>("/api/backup");
+
+        var records = backup!.WeightRecords!.OrderBy(r => r.Date).ToList();
+        using var _ = new AwesomeAssertions.Execution.AssertionScope();
+        records[0].FatKg.Should().Be(20m);
+        records[0].BoneKg.Should().Be(3.2m);
+        records[1].FatKg.Should().BeNull();
+        records[1].BoneKg.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task Restore_OfAnOlderBackupWithoutFatOrBone_RestoresThemAsNull()
+    {
+        var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
+
+        // Raw JSON in the pre-body-composition shape: no fatKg / boneKg properties at all.
+        var json = $$"""
+            {
+              "users": [ { "userId": "{{ApiTestFactory.AliceUserId}}", "heightInCm": 180 } ],
+              "weightRecords": [
+                { "weightId": "{{Guid.NewGuid()}}", "userId": "{{ApiTestFactory.AliceUserId}}",
+                  "date": "2025-01-01T00:00:00Z", "weight": 80, "deleted": false }
+              ]
+            }
+            """;
+        var response = await client.PostAsync("/api/backup/restore",
+            new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var record = (await client.GetFromJsonAsync<Backup>("/api/backup"))!.WeightRecords!.Single();
+        record.FatKg.Should().BeNull();
+        record.BoneKg.Should().BeNull();
+    }
+
+    [Fact]
     public async Task Backup_IncludesSoftDeletedWeights()
     {
         var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);

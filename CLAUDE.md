@@ -87,6 +87,16 @@ The service worker is off in `ng serve`, so the banner never shows in local dev.
   create or via `PUT /api/weight/{id}` — a PUT that omits it resets it to `false`.
   It's included in backup/restore; older backups without it restore as `false`.
   `/api/report` gives each day a `comments` list of `{ text, important }`.
+- **Body composition readings live on the weight row**: nullable `FatKg` and
+  `BoneKg` columns. Weight is on every row, fat on some, bone only occasionally.
+  Fat is entered as a % (`BodyFatPercent` on `POST /api/weight`, 1–75) and stored
+  as kg of that row's weight. Bone has no UI and isn't accepted on POST: it's set
+  only by editing a backup and restoring it. `PUT` leaves both untouched. Both are
+  in backup/restore; older backups restore them as `NULL`. `/api/report` gives each
+  day a `recordedFatPercent` (that day's readings only) and an `averageFatKg`
+  (moving average over days with fat, carried across gaps, `null` before the first
+  reading). Muscle = weight − fat − bone, which the Withings figures confirm. It isn't
+  reported yet; when it is, use the most recent bone reading on or before each day.
 - **Schema changes use a guarded `ALTER TABLE`, not a migration framework** —
   `WeightRepository.EnsureTablesExist` adds any missing column idempotently
   (checking `PRAGMA table_info` first), so a deployed database picks up new columns

@@ -227,6 +227,43 @@ public class WeightRepositoryTests : IDisposable
     }
 
     [Fact]
+    public async Task AddThenGetById_RoundTripsFatAndBone()
+    {
+        var withBoth = Guid.NewGuid();
+        var withNeither = Guid.NewGuid();
+        await _repository.AddAsync(
+            new WeightEntity(withBoth, "alice", new DateTime(2025, 1, 15), 82.5m, false, fatKg: 19.8343m, boneKg: 3.2m));
+        await _repository.AddAsync(
+            new WeightEntity(withNeither, "alice", new DateTime(2025, 1, 16), 82m, false));
+
+        var both = await _repository.GetByIdAsync(withBoth, "alice");
+        var neither = await _repository.GetByIdAsync(withNeither, "alice");
+
+        using var _ = new AssertionScope();
+        both!.FatKg.Should().Be(19.8343m);
+        both.BoneKg.Should().Be(3.2m);
+        neither!.FatKg.Should().BeNull();
+        neither.BoneKg.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task UpdateAsync_PreservesFatAndBone()
+    {
+        // Editing a comment (the only PUT today) must not drop the fat/bone readings.
+        var id = Guid.NewGuid();
+        await _repository.AddAsync(
+            new WeightEntity(id, "alice", new DateTime(2025, 1, 15), 82.5m, false, fatKg: 20m, boneKg: 3.2m));
+
+        var entity = (await _repository.GetByIdAsync(id, "alice"))!;
+        entity.Comment = "later note";
+        await _repository.UpdateAsync(entity);
+
+        var loaded = (await _repository.GetByIdAsync(id, "alice"))!;
+        loaded.FatKg.Should().Be(20m);
+        loaded.BoneKg.Should().Be(3.2m);
+    }
+
+    [Fact]
     public async Task Constructor_AddsCommentColumnToAPreExistingTableWithoutIt()
     {
         // Simulate a database deployed before the Comment column existed: create the
@@ -266,6 +303,14 @@ public class WeightRepositoryTests : IDisposable
             await repository.AddAsync(
                 new WeightEntity(importantId, "alice", new DateTime(2025, 1, 16), 82m, false, "key day", important: true));
             (await repository.GetByIdAsync(importantId, "alice"))!.Important.Should().BeTrue();
+
+            // So are FatKg and BoneKg.
+            var fatId = Guid.NewGuid();
+            await repository.AddAsync(
+                new WeightEntity(fatId, "alice", new DateTime(2025, 1, 17), 82m, false, fatKg: 20m, boneKg: 3.2m));
+            var withFat = (await repository.GetByIdAsync(fatId, "alice"))!;
+            withFat.FatKg.Should().Be(20m);
+            withFat.BoneKg.Should().Be(3.2m);
         }
         finally
         {

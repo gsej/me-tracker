@@ -265,4 +265,74 @@ public class ReportHandlerTests
         report.Entries.Single(e => e.Date == new DateOnly(2023, 10, 2)).Comments.Should().BeEmpty();
         report.Entries.Single(e => e.Date == new DateOnly(2023, 10, 3)).Comments.Should().BeEmpty();
     }
+
+    [Fact]
+    public void HandleShouldReportNoFatBeforeTheFirstFatReading()
+    {
+        var firstDate = new DateTime(2023, 10, 1);
+
+        var weights = new List<WeightEntity>
+        {
+            new(Guid.NewGuid(), "user", firstDate, 80, false),
+            new(Guid.NewGuid(), "user", firstDate.AddDays(1), 80, false),
+            new(Guid.NewGuid(), "user", firstDate.AddDays(2), 80, false, fatKg: 20m),
+        };
+
+        var report = _reportHandler.GetReport(weights, 170);
+
+        using var _ = new AssertionScope();
+        report.Entries[0].RecordedFatPercent.Should().BeNull();
+        report.Entries[0].AverageFatKg.Should().BeNull();
+        report.Entries[1].AverageFatKg.Should().BeNull();
+        report.Entries[2].RecordedFatPercent.Should().Be(25m);
+        report.Entries[2].AverageFatKg.Should().Be(20m);
+    }
+
+    [Fact]
+    public void HandleShouldAverageFatOnlyOverReadingsThatHaveIt()
+    {
+        // Same day: two readings with fat, one without. The day's fat is the average of the
+        // two fat readings, and its % is against the weight of those same readings.
+        var date = new DateTime(2023, 10, 1, 7, 0, 0);
+
+        var weights = new List<WeightEntity>
+        {
+            new(Guid.NewGuid(), "user", date, 80, false, fatKg: 20m),
+            new(Guid.NewGuid(), "user", date.AddHours(1), 80, false, fatKg: 22m),
+            new(Guid.NewGuid(), "user", date.AddHours(2), 100, false),
+        };
+
+        var entry = _reportHandler.GetReport(weights, 170).Entries.Single();
+
+        using var _ = new AssertionScope();
+        entry.AverageFatKg.Should().Be(21m);
+        entry.RecordedFatPercent.Should().Be(26.25m); // 21 / 80
+    }
+
+    [Fact]
+    public void HandleShouldMovingAverageFatAndCarryItAcrossGaps()
+    {
+        var firstDate = new DateTime(2023, 10, 1);
+
+        var weights = new List<WeightEntity>
+        {
+            new(Guid.NewGuid(), "user", firstDate, 80, false, fatKg: 20m),
+            // Day 1 has a weight but no fat reading: it doesn't pull the fat average.
+            new(Guid.NewGuid(), "user", firstDate.AddDays(1), 80, false),
+            new(Guid.NewGuid(), "user", firstDate.AddDays(2), 80, false, fatKg: 24m),
+            // Then nothing with fat for longer than the 7-day window.
+            new(Guid.NewGuid(), "user", firstDate.AddDays(20), 80, false),
+        };
+
+        var report = _reportHandler.GetReport(weights, 170);
+
+        using var _ = new AssertionScope();
+        report.Entries[1].RecordedFatPercent.Should().BeNull();
+        report.Entries[1].AverageFatKg.Should().Be(20m);
+        // EWMA of [20, 24] with alpha 0.25: 0.25*24 + 0.75*20.
+        report.Entries[2].AverageFatKg.Should().Be(21m);
+        // Days 3..8 still have day 2 (and maybe day 0) in the window.
+        report.Entries[20].RecordedFatPercent.Should().BeNull();
+        report.Entries[20].AverageFatKg.Should().Be(report.Entries[8].AverageFatKg);
+    }
 }

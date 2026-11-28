@@ -33,7 +33,9 @@ public class WeightController : ControllerBase
             entity.Weight,
             entity.Deleted,
             entity.Comment,
-            entity.Important));
+            entity.Important,
+            entity.FatKg,
+            entity.BoneKg));
         var orderedWeightRecords = weightRecords.OrderBy(record => record.Date);
         return new WeightsCollection(orderedWeightRecords);
     }
@@ -54,7 +56,9 @@ public class WeightController : ControllerBase
             entity.Weight,
             entity.Deleted,
             entity.Comment,
-            entity.Important));
+            entity.Important,
+            entity.FatKg,
+            entity.BoneKg));
     }
 
     [HttpPost]
@@ -62,7 +66,10 @@ public class WeightController : ControllerBase
     {
         var weightId = Guid.NewGuid();
         var userId = (string)_httpContextAccessor.HttpContext!.Items[ApiKeyAuthFilter.UserIdKeyname]!;
-        var entity = new WeightEntity(weightId, userId, request.Date, request.Weight, false, request.Comment, request.Important);
+        // Body fat arrives as the % the scale shows; store it as kg of this reading's weight.
+        // Bone isn't accepted here: for now it's set only via backup/restore.
+        var fatKg = request.BodyFatPercent * request.Weight / 100;
+        var entity = new WeightEntity(weightId, userId, request.Date, request.Weight, false, request.Comment, request.Important, fatKg);
         await _weightRepository.AddAsync(entity);
         Response.Headers.Append("Location", $"/api/weight/{weightId}");
         return CreatedAtAction(nameof(GetWeightRecord), new { weightId }, null);

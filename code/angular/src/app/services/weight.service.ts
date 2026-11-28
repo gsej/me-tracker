@@ -11,6 +11,10 @@ export interface WeightRecord {
   comment?: string;
   /** The comment is important (red on the chart). Only meaningful with a comment. */
   important: boolean;
+  /** Body fat in kg; null/absent when not measured. */
+  fatKg?: number | null;
+  /** Bone mass in kg (an occasional reading, set via backup/restore); null/absent when not measured. */
+  boneKg?: number | null;
 }
 
 export interface WeightsCollection {
@@ -57,7 +61,9 @@ export class WeightService {
             date: new Date(record.date).toLocaleDateString(),
             weight: record.weight,
             comment: record.comment,
-            important: record.important ?? false
+            important: record.important ?? false,
+            fatKg: record.fatKg ?? null,
+            boneKg: record.boneKg ?? null
           }));
           this.weightRecordsSubject.next(formattedRecords);
           this.isLoadingSubject.next(false);
@@ -70,12 +76,13 @@ export class WeightService {
       });
   }
 
-  addWeightRecord(weight: number, comment?: string, important = false): Observable<void> {
+  addWeightRecord(weight: number, comment?: string, important = false, bodyFatPercent?: number): Observable<void> {
     const payload = {
       weight: weight,
       date: new Date(),
       comment: comment,
-      important: !!comment && important
+      important: !!comment && important,
+      bodyFatPercent: bodyFatPercent ?? null
     };
 
     return this.http.post<void>(`${this.apiUrl}/api/weight`, payload)
