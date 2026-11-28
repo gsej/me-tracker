@@ -13,15 +13,28 @@
         min="0"
       />
     </div>
-    @if (!showNote) {
-      <button
-        type="button"
-        (click)="toggleNote()"
-        class="mb-4 text-sm text-blue-500 hover:text-blue-600 focus:outline-none"
+    <div class="mb-4">
+      <label for="bodyFat" class="block text-sm font-medium text-gray-700 mb-1"
+        >Body fat (%) <span class="text-gray-400">(optional)</span></label
       >
-        + Add note
-      </button>
-    } @else {
+      <input
+        type="number"
+        id="bodyFat"
+        formControlName="bodyFat"
+        class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-center"
+        step="0.1"
+        min="1"
+        max="75"
+      />
+    </div>
+    <button
+      type="button"
+      (click)="toggleMore()"
+      class="mb-4 text-sm text-blue-500 hover:text-blue-600 focus:outline-none"
+    >
+      {{ showMore ? 'Hide more' : 'Show more' }}
+    </button>
+    @if (showMore) {
       <div class="mb-4">
         <label for="comment" class="block text-sm font-medium text-gray-700 mb-1"
           >Note</label
@@ -37,6 +50,22 @@
           <input type="checkbox" formControlName="important" class="accent-red-600" />
           Important
         </label>
+      </div>
+    }
+    @if (showMore) {
+      <div class="mb-4">
+        <label for="boneKg" class="block text-sm font-medium text-gray-700 mb-1"
+          >Bone mass (kg)</label
+        >
+        <input
+          type="number"
+          id="boneKg"
+          formControlName="boneKg"
+          class="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 text-center"
+          step="0.1"
+          min="0.5"
+          max="10"
+        />
       </div>
     }
     <button

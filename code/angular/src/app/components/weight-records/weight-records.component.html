@@ -35,7 +35,7 @@
           <th
             class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider"
           >
-            Weight (kg)
+            Weight
           </th>
           <th
             class="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider"
@@ -104,7 +104,19 @@
             <td
               class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 text-right align-top"
             >
-              {{ record.weight | number: "1.1-1" }}
+              {{ record.weight | number: "1.1-1" }} kg
+              @if (record.fatKg != null) {
+                <div class="text-xs text-gray-500">
+                  fat {{ record.fatKg | number: "1.1-1" }} kg /
+                  {{ (record.fatKg / record.weight) * 100 | number: "1.1-1" }}%
+                </div>
+              }
+              @if (record.boneKg != null) {
+                <div class="text-xs text-gray-500">
+                  bone {{ record.boneKg | number: "1.1-1" }} kg /
+                  {{ (record.boneKg / record.weight) * 100 | number: "1.1-1" }}%
+                </div>
+              }
             </td>
             <td class="px-6 py-4 whitespace-nowrap text-sm text-right align-top">
               <button

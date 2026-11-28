@@ -19,7 +19,7 @@ export class WeightInputComponent {
   weightForm: FormGroup;
   status: string | null = null;
   errorStatusCode: string | null = null;
-  showNote = false;
+  showMore = false;
   private successTimer: any;
 
   constructor(
@@ -30,11 +30,22 @@ export class WeightInputComponent {
       weight: ['', [Validators.required, Validators.min(0)]],
       comment: ['', [Validators.maxLength(200)]],
       important: [false],
+      bodyFat: ['', [Validators.min(1), Validators.max(75)]],
+      boneKg: ['', [Validators.min(0.5), Validators.max(10)]],
     });
   }
 
-  toggleNote() {
-    this.showNote = !this.showNote;
+  /** Shows or hides the note and bone mass fields. Hiding clears them, so nothing unseen is submitted. */
+  toggleMore() {
+    this.showMore = !this.showMore;
+    if (!this.showMore) {
+      this.weightForm.patchValue({ comment: '', important: false, boneKg: '' });
+    }
+  }
+
+  /** An optional numeric field's value, or undefined when left empty. */
+  private optionalNumber(value: unknown): number | undefined {
+    return value === '' || value == null ? undefined : Number(value);
   }
 
   private clearStatusAfterDelay() {
@@ -51,13 +62,15 @@ export class WeightInputComponent {
       const weight = this.weightForm.value.weight;
       const comment = this.weightForm.value.comment?.trim() || undefined;
       const important = !!this.weightForm.value.important;
+      const bodyFat = this.optionalNumber(this.weightForm.value.bodyFat);
+      const boneKg = this.optionalNumber(this.weightForm.value.boneKg);
 
-      this.weightService.addWeightRecord(weight, comment, important).subscribe({
+      this.weightService.addWeightRecord(weight, comment, important, bodyFat, boneKg).subscribe({
         next: () => {
           this.status = 'Success';
           this.errorStatusCode = null;
           this.weightForm.reset();
-          this.showNote = false;
+          this.showMore = false;
           this.clearStatusAfterDelay();
         },
         error: (error) => {

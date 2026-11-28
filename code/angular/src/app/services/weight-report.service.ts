@@ -20,6 +20,10 @@ export interface WeightReportEntry {
   twelveWeekChange: number;
   /** Comments from that day's weighings (empty if none). */
   comments: ReportComment[];
+  /** That day's body fat %; null on days without a fat reading. */
+  recordedFatPercent: number | null;
+  /** Moving average body fat (kg); null before the first fat reading. */
+  averageFatKg: number | null;
 }
 
 export interface WeightReport {

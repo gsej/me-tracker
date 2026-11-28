@@ -14,17 +14,28 @@ public class ReportHandler
     public WeightReport GetReport(IEnumerable<WeightEntity> records, int heightInCm)
     {
         // stage 1, reduce the records to a single entry for each date, averaging the weights
-        // and collecting that day's non-empty comments (in time order).
+        // (and the body fat, over the readings that have it) and collecting that day's
+        // non-empty comments (in time order).
         var stage1Entries = records
             .GroupBy(record => DateOnly.FromDateTime(record.Date))
-            .Select(group => new Stage1ReportEntry(
-                group.Key,
-                group.Average(record => record.Weight),
-                group
-                    .OrderBy(record => record.Date)
-                    .Where(record => !string.IsNullOrWhiteSpace(record.Comment))
-                    .Select(record => new ReportComment(record.Comment!, record.Important))
-                    .ToList()))
+            .Select(group =>
+            {
+                var withFat = group.Where(record => record.FatKg != null).ToList();
+                decimal? fatKg = withFat.Count > 0 ? withFat.Average(record => record.FatKg!.Value) : null;
+                decimal? fatPercent = withFat.Count > 0
+                    ? Math.Round(fatKg!.Value / withFat.Average(record => record.Weight) * 100, 2)
+                    : null;
+                return new Stage1ReportEntry(
+                    group.Key,
+                    group.Average(record => record.Weight),
+                    group
+                        .OrderBy(record => record.Date)
+                        .Where(record => !string.IsNullOrWhiteSpace(record.Comment))
+                        .Select(record => new ReportComment(record.Comment!, record.Important))
+                        .ToList(),
+                    fatKg,
+                    fatPercent);
+            })
             .OrderBy(record => record.Date)
             .ToList();
 
@@ -79,6 +90,18 @@ public class ReportHandler
             var fourWeekChange = CalculateLastNWeekChange(stage2Entries, date, movingAverageWeight, 4);
             var twelveWeekChange = CalculateLastNWeekChange(stage2Entries, date, movingAverageWeight, 12);
 
+            // Body fat follows the same moving average as weight, but only over days that have
+            // a fat reading; with none in the window it carries the previous day's value forward
+            // (null until the first fat reading).
+            var previousFatEntries = stage1Entries
+                .Where(entry => entry.FatKg != null && entry.Date > date.AddDays(-_settings.AverageWeightWindowInDays) && entry.Date <= date)
+                .OrderBy(entry => entry.Date)
+                .Select(entry => entry.FatKg!.Value)
+                .ToList();
+            var averageFatKg = previousFatEntries.Count > 0
+                ? ExponentialMovingAverage(previousFatEntries, _settings.AverageWeightWindowInDays)
+                : stage2Entries.LastOrDefault()?.AverageFatKg;
+
             var entry = new Stage2ReportEntry(date, 
                 recordedWeight, 
                 movingAverageWeight, 
@@ -87,7 +110,9 @@ public class ReportHandler
                 twoWeekChange,
                 fourWeekChange,
                 twelveWeekChange,
-                stage1Entries.SingleOrDefault(e => e.Date == date)?.Comments ?? []
+                stage1Entries.SingleOrDefault(e => e.Date == date)?.Comments ?? [],
+                stage1Entries.SingleOrDefault(e => e.Date == date)?.FatPercent,
+                averageFatKg
                 );
             stage2Entries.Add(entry);
         }

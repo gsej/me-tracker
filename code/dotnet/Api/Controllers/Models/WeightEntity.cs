@@ -8,7 +8,7 @@ public class WeightEntity
     {
     }
 
-    public WeightEntity(Guid weightId, string userId, DateTime date, decimal weight, bool deleted, string? comment = null, bool important = false)
+    public WeightEntity(Guid weightId, string userId, DateTime date, decimal weight, bool deleted, string? comment = null, bool important = false, decimal? fatKg = null, decimal? boneKg = null)
     {
         WeightId = weightId;
         UserId = userId;
@@ -17,6 +17,8 @@ public class WeightEntity
         Deleted = deleted;
         Comment = comment;
         Important = important;
+        FatKg = fatKg;
+        BoneKg = boneKg;
     }
 
     public Guid WeightId { get; init; }
@@ -33,4 +35,10 @@ public class WeightEntity
 
     /// <summary>Marks the comment as important (shown in red on the chart). Always false without a comment.</summary>
     public bool Important { get; set; }
+
+    /// <summary>Body fat in kg (entered as a %, converted using this row's weight). Null when not measured.</summary>
+    public decimal? FatKg { get; set; }
+
+    /// <summary>Bone mass in kg — an occasional reading. Null when not measured.</summary>
+    public decimal? BoneKg { get; set; }
 }
