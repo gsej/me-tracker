@@ -3,6 +3,8 @@ import { HttpClient } from '@angular/common/http';
 import { BehaviorSubject, Observable } from 'rxjs';
 import { tap } from 'rxjs/operators';
 import { SettingsService } from '../settings/settings.service';
+import { WeightReportService } from './weight-report.service';
+import { WeightSummaryService } from './weight-summary.service';
 
 export interface WeightRecord {
   weightId: string;
@@ -39,9 +41,18 @@ export class WeightService {
 
   constructor(
     private http: HttpClient,
-    private settingsService: SettingsService
+    private settingsService: SettingsService,
+    private weightReportService: WeightReportService,
+    private weightSummaryService: WeightSummaryService
   ) {
     this.apiUrl = this.settingsService.settings.apiUrl;
+  }
+
+  /** Reloads everything built from the weights: the records list, the chart's report and the summary. */
+  private refreshAll(): void {
+    this.loadWeightRecords();
+    this.weightReportService.loadWeightReport();
+    this.weightSummaryService.loadWeightSummary();
   }
 
   loadWeightRecords(): void {
@@ -89,8 +100,8 @@ export class WeightService {
     return this.http.post<void>(`${this.apiUrl}/api/weight`, payload)
       .pipe(
         tap(() => {
-          // After successfully adding a new record, refresh the list
-          this.loadWeightRecords();
+          // After a successful change, refresh the list, chart and summary
+          this.refreshAll();
         })
       );
   }
@@ -102,8 +113,8 @@ export class WeightService {
     })
       .pipe(
         tap(() => {
-          // After successfully updating, refresh the list
-          this.loadWeightRecords();
+          // After a successful change, refresh the list, chart and summary
+          this.refreshAll();
         })
       );
   }
@@ -112,8 +123,8 @@ export class WeightService {
     return this.http.delete<void>(`${this.apiUrl}/api/weight/${weightId}`)
       .pipe(
         tap(() => {
-          // After successfully deleting a record, refresh the list
-          this.loadWeightRecords();
+          // After a successful change, refresh the list, chart and summary
+          this.refreshAll();
         })
       );
   }
