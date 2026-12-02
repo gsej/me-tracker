@@ -75,6 +75,7 @@
     >
       Submit Weight
     </button>
+    <app-withings-fetch (reading)="applyReading($event)"></app-withings-fetch>
     @if (status) {
       <div class="mt-4">
         <div class="text-center">

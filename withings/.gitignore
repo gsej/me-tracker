@@ -1,0 +1,3 @@
+# DevTools exports and token files hold live Withings session credentials. Never commit them.
+*.har
+*.env

@@ -123,6 +123,37 @@ no longer affect the 12-week change, so remove it: delete
 `ScaleChangeAdjustment.cs`, its call in `ReportController`, and
 `Tests/ScaleChangeAdjustmentTests.cs`, then delete this section.
 
+## Integrations (Withings)
+
+Optional, per-user import of scale readings from the official Withings API. Setup steps
+are in `README.md`. Integration code is kept apart from the rest of the app, so it can be
+switched off per user and others can be added alongside it:
+
+- Backend: `Api/Integrations/Withings/`, registered by one line in `Program.cs`
+  (`AddWithingsIntegration()`). It owns its own `WithingsTokens` table, which isn't part
+  of backup/restore; users just connect again. Tests: `Tests/Integrations/Withings/`.
+- Frontend: `src/app/integrations/`. `withings/withings-fetch.component` is the button.
+  It hands the entry form an `ExternalReading` (`external-reading.ts`) through
+  `WeightInputComponent.applyReading`, which only fills in the inputs; saving is unchanged.
+- Every `/api/withings/*` endpoint answers **404** unless the `Withings__*` config is
+  complete and the user is in `Withings__EnabledUsers`. The frontend hides the button on 404.
+- OAuth: `connect` returns the Withings authorise URL with a one-time `state` (held in
+  memory for 10 minutes, so an API restart just means starting again). `callback` takes no
+  API key: `state` identifies the user. It stores the tokens and redirects to the app with
+  `?withings=connected|cancelled|failed`. The token exchange sends the client secret.
+- `latest` returns the newest weigh-in from the last 48 hours (204 if none). The browser
+  decides whether it's "today", in local time. Access tokens last about 3 hours. Withings
+  issues a **new refresh token on every refresh**, so `latest` saves refreshed tokens
+  straight away, and retries once after a refresh if Withings rejects the token. An
+  unusable refresh token gives 409 (`reconnect`), and the button goes back to "Connect Withings".
+- Readings come from `getmeas` as `value × 10^unit`: types 1 (weight kg), 6 (fat %),
+  88 (bone kg).
+- The service worker must not handle `/api/*` navigations, or the OAuth callback is
+  answered with the cached app shell and never reaches the API. `ngsw-config.json`'s
+  `navigationUrls` excludes `/api/**` and `/swagger`; keep that if you edit it.
+- `withings/fetch-today.sh` is an earlier experiment against the Withings web dashboard's
+  unofficial API. It isn't used by the app.
+
 ## Claude Code memories
 
 - Claude Code keeps memories about past work on this repo in

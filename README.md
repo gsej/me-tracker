@@ -53,3 +53,22 @@ curl https://me-tracker.gsej.co.uk/api/healthz
 ```
 
 Compare against `git rev-parse --short HEAD` to confirm the new image is serving.
+
+## Withings integration (optional)
+
+The entry page can fill in weight, body fat and bone mass from a Withings scale
+("Fetch from Withings"). It uses the official Withings API, with each user connecting
+their own Withings account. It is off unless configured.
+
+1. Register a Public API integration app at
+   [developer.withings.com](https://developer.withings.com) with the callback URL
+   `https://me-tracker.gsej.co.uk/api/withings/callback`. The free plan normally needs a
+   Withings+ subscription per user; me-tracker has an exemption from Withings.
+2. Add the app's details to `ansible/secrets/.env` (see `ansible/secrets/env.sample`):
+   `Withings__ClientId`, `Withings__ClientSecret`, `Withings__RedirectUri`,
+   `Withings__AppUrl`, and `Withings__EnabledUsers` (the me-tracker user IDs allowed to
+   use it, comma-separated). Then deploy.
+3. Each user opens the app and taps "Connect Withings" on the entry page, then allows
+   access on the Withings site. They return to the app connected.
+
+To turn it off for someone, remove them from `Withings__EnabledUsers` and redeploy.
