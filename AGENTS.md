@@ -1,4 +1,4 @@
-# CLAUDE.md
+# AGENTS.md
 
 Guidance for working in this repo. Architecture and deployment are documented in
 `README.md` — this file focuses on how to build/test/run and the conventions and
@@ -122,6 +122,15 @@ records list and backups are untouched. Once 26 Feb 2027 has passed, the old rea
 no longer affect the 12-week change, so remove it: delete
 `ScaleChangeAdjustment.cs`, its call in `ReportController`, and
 `Tests/ScaleChangeAdjustmentTests.cs`, then delete this section.
+
+## Claude Code memories
+
+- Claude Code keeps memories about past work on this repo in
+  `~/.claude/projects/-home-gsej-repos/memory/` (`MEMORY.md` is the index; the
+  me-tracker ones are `project_me_tracker_*.md` and `feedback_*me_tracker*.md`).
+- Any agent may read them for context.
+- Only Claude Code may write to them (create, update, rename or delete). Every
+  other agent must treat them as read-only.
 
 ## Conventions
 
