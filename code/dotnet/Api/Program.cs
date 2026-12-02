@@ -1,6 +1,7 @@
 using Api.Controllers;
 using Api.Controllers.Report;
 using Api.Filters;
+using Api.Integrations.Withings;
 using Microsoft.OpenApi;
 
 namespace Api;
@@ -69,6 +70,7 @@ public class Program
 
         builder.Services.AddSingleton(new Settings());
         builder.Services.AddScoped<ReportHandler>();
+        builder.Services.AddWithingsIntegration();
         
         var app = builder.Build();
 
