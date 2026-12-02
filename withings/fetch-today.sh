@@ -13,8 +13,20 @@
 # scalews.withings.com/cgi-bin/measure. The request needs both: the session_key cookie and
 # session_token in the body.
 #
+# Instead of setting them each time, put the three values in session.env next to this script
+# (KEY=value lines; gitignored). It's loaded automatically, but variables already set in the
+# environment take priority.
+#
 # Prints today's latest weight (kg), fat (%) and bone (kg), or "No Withings data for today".
 set -euo pipefail
+
+session_file="$(dirname "$(readlink -f "$0")")/session.env"
+if [[ -f "$session_file" ]]; then
+  while IFS='=' read -r name value; do
+    [[ "$name" =~ ^WITHINGS_[A-Z_]+$ ]] || continue
+    [[ -z "${!name:-}" ]] && export "$name=$value"
+  done <"$session_file"
+fi
 
 : "${WITHINGS_SESSION_KEY:?Set WITHINGS_SESSION_KEY}"
 : "${WITHINGS_SESSION_TOKEN:?Set WITHINGS_SESSION_TOKEN}"
