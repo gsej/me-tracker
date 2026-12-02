@@ -10,6 +10,9 @@ public record WithingsStatus(bool Connected);
 
 public record WithingsConnectResponse(string Url);
 
+/// <summary>Why <c>latest</c> answered 409: never connected, or Withings no longer accepts the tokens.</summary>
+public record WithingsConflict(string Reason);
+
 /// <summary>
 /// Connects a me-tracker user to their Withings account (OAuth authorisation-code flow).
 /// Every endpoint returns 404 when the integration isn't configured, or isn't enabled for the
@@ -23,10 +26,17 @@ public class WithingsController : ControllerBase
 {
     public const string AuthorizeUrl = "https://account.withings.com/oauth2_user/authorize2";
 
+    /// <summary>How far back <c>latest</c> looks. The browser decides whether the reading is "today".</summary>
+    public static readonly TimeSpan LatestWindow = TimeSpan.FromHours(48);
+
+    /// <summary>Refresh the access token if it expires within this long, rather than let a call fail.</summary>
+    public static readonly TimeSpan RefreshMargin = TimeSpan.FromMinutes(1);
+
     private readonly WithingsOptions _options;
     private readonly WithingsStateStore _stateStore;
     private readonly WithingsTokenRepository _tokenRepository;
     private readonly IWithingsClient _client;
+    private readonly TimeProvider _timeProvider;
     private readonly ILogger<WithingsController> _logger;
 
     public WithingsController(
@@ -34,12 +44,14 @@ public class WithingsController : ControllerBase
         WithingsStateStore stateStore,
         WithingsTokenRepository tokenRepository,
         IWithingsClient client,
+        TimeProvider timeProvider,
         ILogger<WithingsController> logger)
     {
         _options = options.Value;
         _stateStore = stateStore;
         _tokenRepository = tokenRepository;
         _client = client;
+        _timeProvider = timeProvider;
         _logger = logger;
     }
 
@@ -100,6 +112,66 @@ public class WithingsController : ControllerBase
             _logger.LogWarning(ex, "Connecting Withings failed for {UserId}", userId);
             return Redirect(AppUrl("failed"));
         }
+    }
+
+    /// <summary>
+    /// The calling user's latest weigh-in from the last <see cref="LatestWindow"/>: 200 with the
+    /// reading, 204 if there is none, 409 if the user must (re)connect, 502 if Withings fails.
+    /// Refreshes the access token when needed, saving the new tokens straight away (Withings
+    /// replaces the refresh token on every refresh).
+    /// </summary>
+    [HttpGet("latest")]
+    [ServiceFilter(typeof(ApiKeyAuthFilter))]
+    public async Task<IActionResult> GetLatest()
+    {
+        var userId = UserId;
+        var cancellationToken = HttpContext.RequestAborted;
+        var tokens = await _tokenRepository.GetAsync(userId);
+        if (tokens == null)
+        {
+            return Conflict(new WithingsConflict("not-connected"));
+        }
+
+        var now = _timeProvider.GetUtcNow();
+        try
+        {
+            if (tokens.ExpiresAt <= now + RefreshMargin)
+            {
+                tokens = await RefreshAsync(userId, tokens, cancellationToken);
+            }
+
+            IReadOnlyList<WithingsReading> readings;
+            try
+            {
+                readings = await _client.GetReadingsAsync(tokens.AccessToken, now - LatestWindow, now, cancellationToken);
+            }
+            catch (WithingsAuthException)
+            {
+                // The token can be revoked or expired early; one refresh and retry before giving up.
+                tokens = await RefreshAsync(userId, tokens, cancellationToken);
+                readings = await _client.GetReadingsAsync(tokens.AccessToken, now - LatestWindow, now, cancellationToken);
+            }
+
+            var latest = readings.MaxBy(reading => reading.Date);
+            return latest == null ? NoContent() : Ok(latest);
+        }
+        catch (WithingsAuthException ex)
+        {
+            _logger.LogWarning(ex, "Withings no longer accepts the tokens for {UserId}", userId);
+            return Conflict(new WithingsConflict("reconnect"));
+        }
+        catch (WithingsException ex)
+        {
+            _logger.LogWarning(ex, "Fetching from Withings failed for {UserId}", userId);
+            return StatusCode(StatusCodes.Status502BadGateway);
+        }
+    }
+
+    private async Task<WithingsTokens> RefreshAsync(string userId, WithingsTokens tokens, CancellationToken cancellationToken)
+    {
+        var refreshed = await _client.RefreshAsync(tokens.RefreshToken, cancellationToken);
+        await _tokenRepository.SaveAsync(userId, refreshed);
+        return refreshed;
     }
 
     private string AppUrl(string result) => QueryHelpers.AddQueryString(_options.AppUrl!, "withings", result);

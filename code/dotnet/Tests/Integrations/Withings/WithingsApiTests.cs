@@ -21,6 +21,8 @@ public class WithingsApiTests : IDisposable
 
     private readonly ApiTestFactory _baseFactory = new();
     private readonly IWithingsClient _withingsClient = Substitute.For<IWithingsClient>();
+    private static readonly DateTimeOffset Now = new(2026, 12, 3, 8, 0, 0, TimeSpan.Zero);
+    private readonly FixedTimeProvider _time = new(Now);
 
     public void Dispose() => _baseFactory.Dispose();
 
@@ -39,7 +41,11 @@ public class WithingsApiTests : IDisposable
                     ["Withings:EnabledUsers"] = enabledUsers,
                 });
             });
-            builder.ConfigureTestServices(services => services.AddSingleton(_withingsClient));
+            builder.ConfigureTestServices(services =>
+            {
+                services.AddSingleton(_withingsClient);
+                services.AddSingleton<TimeProvider>(_time);
+            });
         });
 
     private static HttpClient Client(WebApplicationFactory<Program> factory, string? apiKey)
@@ -62,6 +68,21 @@ public class WithingsApiTests : IDisposable
     private void WithingsAcceptsTheCode() =>
         _withingsClient.ExchangeCodeAsync("the-code", Arg.Any<CancellationToken>())
             .Returns(new WithingsTokens("111", "access", "refresh", DateTimeOffset.UtcNow.AddHours(3)));
+
+    /// <summary>Connects the API key's user through the real connect/callback flow, ending with <paramref name="tokens"/> stored.</summary>
+    private async Task Connect(WebApplicationFactory<Program> factory, string apiKey, WithingsTokens tokens)
+    {
+        var code = $"code-{Guid.NewGuid():N}";
+        _withingsClient.ExchangeCodeAsync(code, Arg.Any<CancellationToken>()).Returns(tokens);
+        var state = await StartConnecting(Client(factory, apiKey));
+        await Client(factory, null).GetAsync($"/api/withings/callback?code={code}&state={state}");
+    }
+
+    private static WithingsTokens Tokens(string name, DateTimeOffset expiresAt) =>
+        new($"withings-{name}", $"access-{name}", $"refresh-{name}", expiresAt);
+
+    private static WithingsReading Reading(int hoursAgo, decimal weightKg) =>
+        new(Now.AddHours(-hoursAgo), weightKg, 11.2m, 3.1m);
 
     [Fact]
     public async Task Status_WhenNotConfigured_ReturnsNotFound()
@@ -202,5 +223,132 @@ public class WithingsApiTests : IDisposable
         using var _ = new AssertionScope();
         callback.Headers.Location!.ToString().Should().Be($"{AppUrl}?withings=failed");
         (await alice.GetFromJsonAsync<WithingsStatus>("/api/withings/status"))!.Connected.Should().BeFalse();
+    }
+
+    [Fact]
+    public async Task Latest_WhenNotConnected_ReturnsConflict()
+    {
+        var client = Client(WithWithings("alice"), ApiTestFactory.AliceKey);
+
+        var response = await client.GetAsync("/api/withings/latest");
+
+        using var _ = new AssertionScope();
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await response.Content.ReadFromJsonAsync<WithingsConflict>())!.Reason.Should().Be("not-connected");
+    }
+
+    [Fact]
+    public async Task Latest_ForAUserNotEnabled_ReturnsNotFound()
+    {
+        var client = Client(WithWithings("alice"), ApiTestFactory.BobKey);
+
+        var response = await client.GetAsync("/api/withings/latest");
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Latest_ReturnsTheMostRecentReadingFromTheLast48Hours()
+    {
+        var factory = WithWithings("alice");
+        await Connect(factory, ApiTestFactory.AliceKey, Tokens("a", Now.AddHours(2)));
+        _withingsClient.GetReadingsAsync("access-a", Now.AddHours(-48), Now, Arg.Any<CancellationToken>())
+            .Returns([Reading(26, 69.9m), Reading(2, 69.25m)]);
+
+        var reading = await Client(factory, ApiTestFactory.AliceKey).GetFromJsonAsync<WithingsReading>("/api/withings/latest");
+
+        reading.Should().Be(Reading(2, 69.25m));
+    }
+
+    [Fact]
+    public async Task Latest_WithNoReadings_ReturnsNoContent()
+    {
+        var factory = WithWithings("alice");
+        await Connect(factory, ApiTestFactory.AliceKey, Tokens("a", Now.AddHours(2)));
+        _withingsClient.GetReadingsAsync(Arg.Any<string>(), Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<WithingsReading>());
+
+        var response = await Client(factory, ApiTestFactory.AliceKey).GetAsync("/api/withings/latest");
+
+        response.StatusCode.Should().Be(HttpStatusCode.NoContent);
+    }
+
+    [Fact]
+    public async Task Latest_WhenTheAccessTokenHasExpired_RefreshesAndKeepsTheNewTokens()
+    {
+        var factory = WithWithings("alice");
+        await Connect(factory, ApiTestFactory.AliceKey, Tokens("old", Now.AddSeconds(30)));
+        _withingsClient.RefreshAsync("refresh-old", Arg.Any<CancellationToken>()).Returns(Tokens("new", Now.AddHours(3)));
+        _withingsClient.GetReadingsAsync("access-new", Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Returns([Reading(1, 69.25m)]);
+        var alice = Client(factory, ApiTestFactory.AliceKey);
+
+        var first = await alice.GetAsync("/api/withings/latest");
+        var second = await alice.GetAsync("/api/withings/latest");
+
+        using var _ = new AssertionScope();
+        first.StatusCode.Should().Be(HttpStatusCode.OK);
+        second.StatusCode.Should().Be(HttpStatusCode.OK);
+        // The second call used the saved new tokens, so there was only one refresh.
+        await _withingsClient.Received(1).RefreshAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Latest_WhenWithingsRejectsTheAccessToken_RefreshesAndRetries()
+    {
+        var factory = WithWithings("alice");
+        await Connect(factory, ApiTestFactory.AliceKey, Tokens("old", Now.AddHours(2)));
+        _withingsClient.GetReadingsAsync("access-old", Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Throws(new WithingsAuthException("revoked"));
+        _withingsClient.RefreshAsync("refresh-old", Arg.Any<CancellationToken>()).Returns(Tokens("new", Now.AddHours(3)));
+        _withingsClient.GetReadingsAsync("access-new", Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Returns([Reading(1, 69.25m)]);
+
+        var reading = await Client(factory, ApiTestFactory.AliceKey).GetFromJsonAsync<WithingsReading>("/api/withings/latest");
+
+        reading.Should().Be(Reading(1, 69.25m));
+    }
+
+    [Fact]
+    public async Task Latest_WhenTheRefreshIsRefused_AsksToReconnect()
+    {
+        var factory = WithWithings("alice");
+        await Connect(factory, ApiTestFactory.AliceKey, Tokens("old", Now.AddSeconds(30)));
+        _withingsClient.RefreshAsync("refresh-old", Arg.Any<CancellationToken>()).Throws(new WithingsAuthException("refused"));
+
+        var response = await Client(factory, ApiTestFactory.AliceKey).GetAsync("/api/withings/latest");
+
+        using var _ = new AssertionScope();
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await response.Content.ReadFromJsonAsync<WithingsConflict>())!.Reason.Should().Be("reconnect");
+    }
+
+    [Fact]
+    public async Task Latest_WhenWithingsFails_ReturnsBadGateway()
+    {
+        var factory = WithWithings("alice");
+        await Connect(factory, ApiTestFactory.AliceKey, Tokens("a", Now.AddHours(2)));
+        _withingsClient.GetReadingsAsync(Arg.Any<string>(), Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Throws(new WithingsException("down"));
+
+        var response = await Client(factory, ApiTestFactory.AliceKey).GetAsync("/api/withings/latest");
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadGateway);
+    }
+
+    [Fact]
+    public async Task Latest_UsesOnlyTheCallersTokens()
+    {
+        var factory = WithWithings("alice,bob");
+        await Connect(factory, ApiTestFactory.AliceKey, Tokens("alice", Now.AddHours(2)));
+        await Connect(factory, ApiTestFactory.BobKey, Tokens("bob", Now.AddHours(2)));
+        _withingsClient.GetReadingsAsync("access-alice", Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Returns([Reading(1, 60m)]);
+        _withingsClient.GetReadingsAsync("access-bob", Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Returns([Reading(1, 80m)]);
+
+        var bobs = await Client(factory, ApiTestFactory.BobKey).GetFromJsonAsync<WithingsReading>("/api/withings/latest");
+
+        bobs!.WeightKg.Should().Be(80m);
     }
 }

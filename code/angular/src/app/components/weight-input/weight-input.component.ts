@@ -7,13 +7,15 @@ import {
 } from '@angular/forms';
 import { CommonModule } from '@angular/common';
 import { WeightService } from '../../services/weight.service';
+import { ExternalReading } from '../../integrations/external-reading';
+import { WithingsFetchComponent } from '../../integrations/withings/withings-fetch.component';
 
 @Component({
   selector: 'app-weight-input',
   templateUrl: './weight-input.component.html',
   styleUrls: ['./weight-input.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, WithingsFetchComponent],
 })
 export class WeightInputComponent {
   weightForm: FormGroup;
@@ -40,6 +42,21 @@ export class WeightInputComponent {
     this.showMore = !this.showMore;
     if (!this.showMore) {
       this.weightForm.patchValue({ comment: '', important: false, boneKg: '' });
+    }
+  }
+
+  /**
+   * Fills in the form from an outside reading (e.g. a smart scale). Only the values it has are
+   * set; bone mass opens "Show more" so it's visible. Nothing is submitted.
+   */
+  applyReading(reading: ExternalReading) {
+    this.weightForm.patchValue({ weight: reading.weightKg });
+    if (reading.fatPercent != null) {
+      this.weightForm.patchValue({ bodyFat: reading.fatPercent });
+    }
+    if (reading.boneKg != null) {
+      this.showMore = true;
+      this.weightForm.patchValue({ boneKg: reading.boneKg });
     }
   }
 
