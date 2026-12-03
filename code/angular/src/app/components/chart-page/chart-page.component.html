@@ -5,17 +5,17 @@
       (equal-width buttons, the selected one in blue).
     -->
     <div class="flex justify-center">
-      <div class="grid grid-cols-2 rounded border border-blue-500 overflow-hidden text-xl font-bold" role="group" aria-label="Chart">
+      <div class="grid grid-cols-2 rounded border border-blue-500 overflow-hidden text-sm" role="group" aria-label="Chart">
         @for (opt of measureOptions; track opt.value; let first = $first) {
           <button
             type="button"
-            class="px-3 py-0.5 transition-colors"
+            class="px-2 py-0.5 transition-colors"
             [class.border-l]="!first"
             [class.border-blue-500]="!first"
             [class.bg-blue-500]="measure === opt.value"
             [class.text-white]="measure === opt.value"
             [class.bg-white]="measure !== opt.value"
-            [class.text-blue-500]="measure !== opt.value"
+            [class.text-gray-600]="measure !== opt.value"
             [attr.aria-pressed]="measure === opt.value"
             (click)="setMeasure(opt.value)"
           >
