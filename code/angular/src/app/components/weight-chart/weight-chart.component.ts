@@ -53,6 +53,9 @@ export type ChartRange = { days: number } | { months: number } | null;
 /** Which comment markers to show: every one, only important ones, or none. */
 export type CommentFilter = 'all' | 'important' | 'none';
 
+/** What the chart plots: weight (kg), or body composition (for now, body fat as a % of weight). */
+export type ChartMeasure = 'weight' | 'composition';
+
 @Component({
   selector: 'app-weight-chart',
   imports: [CommonModule],
@@ -89,6 +92,9 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
   private data?: uPlot.AlignedData;
   private report: WeightReport | null = null;
   private _range: ChartRange = { months: 3 };
+  private _measure: ChartMeasure = 'weight';
+  /** True in the composition view when there are weights but no fat readings to chart. */
+  noFatData = false;
   /** The visible x window (unix seconds); panning slides it within the data. */
   private window?: { min: number; max: number };
   /** Set while a drag is in progress. */
@@ -97,6 +103,14 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
   /** How far back (from the latest entry) to show, or `null` for all data. */
   @Input() set range(value: ChartRange) {
     this._range = value;
+    this.rebuild();
+  }
+
+  /** What to plot. The axis label differs between measures, so the chart is recreated. */
+  @Input() set measure(value: ChartMeasure) {
+    this._measure = value;
+    this.chart?.destroy();
+    this.chart = undefined;
     this.rebuild();
   }
 
@@ -136,6 +150,8 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
   /** Rebuild the data, reset the window to end at the latest entry, and repaint. */
   private rebuild(): void {
     this.data = this.toChartData(this.report);
+    this.noFatData =
+      this._measure === 'composition' && !!this.report?.entries.length && !this.data;
     this.allMarkers = this.toMarkers(this.report);
     this.markers = this.visibleMarkers();
     this.window = this.initialWindow();
@@ -146,7 +162,11 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
     this.renderChart();
   }
 
-  /** Build uPlot [x, y] arrays: x = unix seconds (ascending), y = moving average. */
+  /**
+   * Build uPlot [x, y] arrays: x = unix seconds (ascending), y = the weight moving average,
+   * or for composition body fat as a % of that weight. Composition starts at the first fat
+   * reading (so long ranges aren't mostly empty), and is undefined if there are none.
+   */
   private toChartData(report: WeightReport | null): uPlot.AlignedData | undefined {
     if (!report || report.entries.length === 0) {
       return undefined;
@@ -155,8 +175,18 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
       (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime(),
     );
     const xs = sorted.map((e) => Math.floor(new Date(e.date).getTime() / 1000));
-    const ys = sorted.map((e) => e.averageWeight);
-    return [xs, ys];
+    if (this._measure === 'weight') {
+      return [xs, sorted.map((e) => e.averageWeight)];
+    }
+    // Fat is carried forward once it starts, so there are no gaps after the first reading.
+    const first = sorted.findIndex((e) => e.averageFatKg != null);
+    if (first < 0) {
+      return undefined;
+    }
+    const fatPercents = sorted
+      .slice(first)
+      .map((e) => ((e.averageFatKg ?? 0) / e.averageWeight) * 100);
+    return [xs.slice(first), fatPercents];
   }
 
   /** One marker per day that has comments, x matching the chart's x values. */
@@ -278,7 +308,7 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   /**
-   * Show the date and weight of the data point nearest clientX, in the plot's
+   * Show the date and value (weight, or fat %) of the data point nearest clientX, in the plot's
    * bottom-left corner (clear of the comment popup, which opens near the top).
    */
   private updateReadoutAt(clientX: number): void {
@@ -303,7 +333,7 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
       month: 'short',
     });
     this.readout.set({
-      text: `${date} · ${y.toFixed(1)} kg`,
+      text: `${date} · ${y.toFixed(1)}${this._measure === 'weight' ? ' kg' : '% fat'}`,
       left: overRect.left - wrapperRect.left + 4,
       top: overRect.bottom - wrapperRect.top - 4,
     });
@@ -490,13 +520,14 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
 
   private buildOptions(): uPlot.Options {
     const { width, height } = this.currentSize();
+    const isWeight = this._measure === 'weight';
     return {
       width,
       height,
       scales: { x: { time: true } },
       // No drag-to-zoom: dragging pans the window instead.
       cursor: { drag: { x: false, y: false, setScale: false } },
-      // No legend: the date and weight show in a readout while touching / hovering.
+      // No legend: the date and value show in a readout while touching / hovering.
       legend: { show: false },
       hooks: { draw: [(u) => this.drawMarkers(u)] },
       series: [
@@ -506,13 +537,13 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
             rawValue == null ? '--' : new Date(rawValue * 1000).toLocaleDateString(),
         },
         {
-          label: 'Weight (kg)',
+          label: isWeight ? 'Weight (kg)' : 'Body fat (%)',
           stroke: '#3b82f6',
           width: 2,
           points: { show: false },
         },
       ],
-      axes: [{ values: this.ukTimeAxisValues() }, { label: 'kg' }],
+      axes: [{ values: this.ukTimeAxisValues() }, { label: isWeight ? 'kg' : '% fat' }],
     };
   }
 

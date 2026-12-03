@@ -28,6 +28,12 @@
   </div>
 }
 
+@if (!error && !isLoading && noFatData) {
+  <div class="text-center py-4 flex-shrink-0">
+    <p class="text-gray-500">No body fat readings to chart.</p>
+  </div>
+}
+
 @let commentPopup = popup();
 @let valueReadout = readout();
 
