@@ -27,11 +27,17 @@
     -->
     <div class="flex flex-col max-h-full bg-white rounded-lg shadow-md p-2">
     <app-weight-chart class="min-h-0" [range]="selected.range" [commentFilter]="commentFilter">
-      <!-- Shown directly under the chart. -->
-      <div class="flex justify-center items-center gap-2 pt-1 text-sm text-gray-700">
-        <span>Comments:</span>
-        <!-- Segmented control: one choice at a time, the selected one in blue. -->
-        <div class="flex rounded border border-blue-500 overflow-hidden" role="group" aria-label="Comments">
+      <!--
+        Shown directly under the chart. Three columns: the label on the left, the buttons
+        in the middle, and an empty column matching the left one so the buttons are centred.
+      -->
+      <div class="grid grid-cols-[1fr_auto_1fr] items-center gap-2 pt-1 text-sm text-gray-700">
+        <span class="justify-self-start">Comments:</span>
+        <!--
+          Segmented control: one choice at a time, the selected one in blue. Equal-width
+          columns, so every button is as wide as the widest label.
+        -->
+        <div class="grid grid-cols-3 rounded border border-blue-500 overflow-hidden" role="group" aria-label="Comments">
           @for (opt of commentFilterOptions; track opt.value; let first = $first) {
             <button
               type="button"

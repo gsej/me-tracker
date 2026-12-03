@@ -4,11 +4,16 @@ import { CommentFilter } from '../components/weight-chart/weight-chart.component
 
 const COMMENT_FILTERS: readonly CommentFilter[] = ['all', 'important', 'none'];
 
-/** Remembers the chart page's choices (comment filter, time range) in localStorage. */
+/** Whether the summary shows fat, muscle and bone as kg or as % of weight. */
+export type Units = 'kg' | '%';
+const UNITS: readonly Units[] = ['kg', '%'];
+
+/** Remembers the chart page's choices (comment filter, time range, summary units) in localStorage. */
 @Injectable({ providedIn: 'root' })
 export class ChartPreferencesService {
   private readonly commentFilterKey = 'chart_comment_filter';
   private readonly rangeKey = 'chart_range';
+  private readonly summaryUnitsKey = 'chart_summary_units';
 
   /** The saved comment filter, or 'important' if none (or an unknown one) is saved. */
   getCommentFilter(): CommentFilter {
@@ -27,5 +32,15 @@ export class ChartPreferencesService {
 
   setRangeLabel(label: string): void {
     localStorage.setItem(this.rangeKey, label);
+  }
+
+  /** The saved summary units, or 'kg' if none (or an unknown one) is saved. */
+  getSummaryUnits(): Units {
+    const value = localStorage.getItem(this.summaryUnitsKey);
+    return UNITS.find((u) => u === value) ?? 'kg';
+  }
+
+  setSummaryUnits(value: Units): void {
+    localStorage.setItem(this.summaryUnitsKey, value);
   }
 }

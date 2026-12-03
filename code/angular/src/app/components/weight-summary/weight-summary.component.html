@@ -52,10 +52,10 @@
     </table>
     <div class="flex justify-center mt-3 text-sm">
       <div class="flex rounded-md border border-gray-300 overflow-hidden" role="group" aria-label="Units">
-        @for (u of ['kg', '%']; track u) {
+        @for (u of unitOptions; track u) {
           <button
             type="button"
-            (click)="units = $any(u)"
+            (click)="setUnits(u)"
             class="px-3 py-1 focus:outline-none"
             [class.bg-blue-500]="units === u"
             [class.text-white]="units === u"

@@ -1,8 +1,7 @@
 import { Component, OnInit, ChangeDetectionStrategy, inject } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { SummaryRow, WeightSummary, WeightSummaryService } from '../../services/weight-summary.service';
-
-type Units = 'kg' | '%';
+import { ChartPreferencesService, Units } from '../../services/chart-preferences.service';
 
 interface DisplayRow {
   label: string;
@@ -18,13 +17,24 @@ interface DisplayRow {
 })
 export class WeightSummaryComponent implements OnInit {
   private readonly weightSummaryService = inject(WeightSummaryService);
+  private readonly preferences = inject(ChartPreferencesService);
 
   readonly weightSummary$ = this.weightSummaryService.weightSummary$;
   readonly isLoading$ = this.weightSummaryService.isLoading$;
   readonly error$ = this.weightSummaryService.error$;
 
-  /** Whether fat, muscle and bone show as kg or as % of weight. Weight and BMI are unaffected. */
-  units: Units = 'kg';
+  readonly unitOptions: readonly Units[] = ['kg', '%'];
+
+  /**
+   * Whether fat, muscle and bone show as kg or as % of weight; remembered between visits.
+   * Weight and BMI are unaffected.
+   */
+  units: Units = this.preferences.getSummaryUnits();
+
+  setUnits(value: Units): void {
+    this.units = value;
+    this.preferences.setSummaryUnits(value);
+  }
 
   ngOnInit(): void {
     this.loadWeightSummary();

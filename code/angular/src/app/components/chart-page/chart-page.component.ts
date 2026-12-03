@@ -32,9 +32,9 @@ export class ChartPageComponent {
     this.rangeOptions[2];
 
   readonly commentFilterOptions: { label: string; value: CommentFilter }[] = [
-    { label: 'All', value: 'all' },
-    { label: 'Important', value: 'important' },
     { label: 'None', value: 'none' },
+    { label: 'Important', value: 'important' },
+    { label: 'All', value: 'all' },
   ];
 
   /** Which comment markers the chart shows; remembered between visits. */
