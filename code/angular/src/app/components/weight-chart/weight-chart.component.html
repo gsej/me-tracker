@@ -28,6 +28,12 @@
   </div>
 }
 
+@if (!error && !isLoading && noFatData) {
+  <div class="text-center py-4 flex-shrink-0">
+    <p class="text-gray-500">No body fat readings to chart.</p>
+  </div>
+}
+
 @let commentPopup = popup();
 @let valueReadout = readout();
 
@@ -37,6 +43,17 @@
     e.g. landscape. CSS decides its size; uPlot is sized to match it.
   -->
   <div #chartContainer class="w-full aspect-video shrink min-h-[150px] overflow-hidden"></div>
+  @if (isComposition && !noFatData) {
+    <!-- Key to the composition lines (there's no uPlot legend). -->
+    <div class="shrink-0 flex justify-center gap-4 text-xs text-gray-600 py-1">
+      @for (series of compositionSeries; track series.label) {
+        <span class="flex items-center gap-1">
+          <span class="inline-block w-3 h-3 rounded-sm" [style.background-color]="series.colour"></span>
+          {{ series.label }}
+        </span>
+      }
+    </div>
+  }
   <!-- Whatever the page puts inside <app-weight-chart>, under the chart. -->
   <div class="shrink-0">
     <ng-content></ng-content>
@@ -66,9 +83,6 @@
           [class.text-gray-700]="!comment.important"
           [class.text-red-600]="comment.important"
         >
-          @if (comment.important) {
-            <span class="font-bold">!</span>
-          }
           {{ comment.text }}
         </p>
       }

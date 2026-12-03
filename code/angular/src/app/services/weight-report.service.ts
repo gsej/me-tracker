@@ -13,6 +13,12 @@ export interface ReportComment {
 export interface WeightReportEntry {
   date: string;
   averageWeight: number;
+  /** Moving-averaged body fat (kg); null before the first fat reading. */
+  averageFatKg: number | null;
+  /** Moving-averaged muscle (kg): weight − fat − bone; null until there are both fat and bone readings. */
+  averageMuscleKg: number | null;
+  /** Moving-averaged bone (kg); null before the first bone reading. */
+  averageBoneKg: number | null;
   /** Comments from that day's weighings (empty if none). */
   comments: ReportComment[];
 }

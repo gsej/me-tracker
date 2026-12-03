@@ -1,6 +1,29 @@
 <div class="w-full  h-[calc(100%-3rem)] flex flex-col">
   <div class="relative pt-2 mb-2 landscape:pt-0">
-    <h2 class="text-xl font-bold text-blue-500 text-center">Weight Chart</h2>
+    <!--
+      The page heading: what the chart plots, as a segmented control like the comments one
+      (equal-width buttons, the selected one in blue).
+    -->
+    <div class="flex justify-center">
+      <div class="grid grid-cols-2 rounded border border-blue-500 overflow-hidden text-sm" role="group" aria-label="Chart">
+        @for (opt of measureOptions; track opt.value; let first = $first) {
+          <button
+            type="button"
+            class="px-2 py-0.5 transition-colors"
+            [class.border-l]="!first"
+            [class.border-blue-500]="!first"
+            [class.bg-blue-500]="measure === opt.value"
+            [class.text-white]="measure === opt.value"
+            [class.bg-white]="measure !== opt.value"
+            [class.text-gray-600]="measure !== opt.value"
+            [attr.aria-pressed]="measure === opt.value"
+            (click)="setMeasure(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        }
+      </div>
+    </div>
     <nav
       class="flex justify-center items-center gap-4 mt-2 text-sm"
     >
@@ -26,12 +49,20 @@
       (landscape). In portrait the summary card follows straight after.
     -->
     <div class="flex flex-col max-h-full bg-white rounded-lg shadow-md p-2">
-    <app-weight-chart class="min-h-0" [range]="selected.range" [commentFilter]="commentFilter">
-      <!-- Shown directly under the chart. -->
-      <div class="flex justify-center items-center gap-2 pt-1 text-sm text-gray-700">
-        <span>Comments:</span>
-        <!-- Segmented control: one choice at a time, the selected one in blue. -->
-        <div class="flex rounded border border-blue-500 overflow-hidden" role="group" aria-label="Comments">
+    <app-weight-chart
+      class="min-h-0"
+      [measure]="measure"
+      [range]="selected.range"
+      [commentFilter]="commentFilter"
+    >
+      <!-- Shown directly under the chart: a centred label with the buttons below it. -->
+      <div class="flex flex-col items-center gap-1 pt-1 text-sm text-gray-700">
+        <span>Comments</span>
+        <!--
+          Segmented control: one choice at a time, the selected one in blue. Equal-width
+          columns, so every button is as wide as the widest label.
+        -->
+        <div class="grid grid-cols-3 rounded border border-blue-500 overflow-hidden" role="group" aria-label="Comments">
           @for (opt of commentFilterOptions; track opt.value; let first = $first) {
             <button
               type="button"
