@@ -13,8 +13,8 @@ public record SummaryRow(
     decimal? TwelveWeekChange);
 
 /// <summary>
-/// The latest figures and recent changes. Weight, BMI, fat and muscle are moving averages;
-/// bone is the latest reading. The *Percent rows are the kg figures as a % of the average
+/// The latest figures and recent changes. Weight, BMI, fat, muscle and bone are moving
+/// averages. The *Percent rows are the kg figures as a % of the average
 /// weight, with changes in percentage points.
 /// </summary>
 public record WeightSummary(
