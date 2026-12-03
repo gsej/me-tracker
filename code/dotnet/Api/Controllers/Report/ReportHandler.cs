@@ -40,17 +40,18 @@ public class ReportHandler
             .OrderBy(record => record.Date)
             .ToList();
 
-        // Carry the latest bone reading forward day by day, and work out muscle for each day
-        // with a fat reading: weight − fat − bone, using the bone reading current on that day.
-        decimal? latestBoneKg = null;
+        // Average bone the same way as fat (a moving average over the days with a bone reading,
+        // carried across days without one), and work out muscle for each day with a fat reading:
+        // weight − fat − that day's average bone.
+        decimal? runningBoneKg = null;
         for (var i = 0; i < stage1Entries.Count; i++)
         {
             var day = stage1Entries[i];
-            latestBoneKg = day.DayBoneKg ?? latestBoneKg;
-            decimal? muscleKg = day.FatKg != null && latestBoneKg != null
-                ? day.FatReadingsWeight!.Value - day.FatKg.Value - latestBoneKg.Value
+            runningBoneKg = MovingAverageOrCarry(stage1Entries, e => e.DayBoneKg, day.Date, runningBoneKg);
+            decimal? muscleKg = day.FatKg != null && runningBoneKg != null
+                ? day.FatReadingsWeight!.Value - day.FatKg.Value - runningBoneKg.Value
                 : null;
-            stage1Entries[i] = day with { LatestBoneKg = latestBoneKg, MuscleKg = muscleKg };
+            stage1Entries[i] = day with { AverageBoneKg = runningBoneKg, MuscleKg = muscleKg };
         }
 
         // No records means no date range to walk — return an empty report rather than
@@ -94,16 +95,16 @@ public class ReportHandler
             // Muscle is averaged the same way, over days that have a muscle figure.
             var averageMuscleKg = MovingAverageOrCarry(stage1Entries, e => e.MuscleKg, date,
                 stage2Entries.LastOrDefault()?.AverageMuscleKg);
-            // Gap days (no weighing) keep the previous day's bone.
-            var dayLatestBoneKg = stage1Entries.SingleOrDefault(e => e.Date == date)?.LatestBoneKg
-                                  ?? stage2Entries.LastOrDefault()?.LatestBoneKg;
+            // Bone is averaged the same way, over days that have a bone reading.
+            var averageBoneKg = MovingAverageOrCarry(stage1Entries, e => e.DayBoneKg, date,
+                stage2Entries.LastOrDefault()?.AverageBoneKg);
 
             var entry = new Stage2ReportEntry(date,
                 movingAverageWeight,
                 bmi,
                 stage1Entries.SingleOrDefault(e => e.Date == date)?.Comments ?? [],
                 averageFatKg,
-                dayLatestBoneKg,
+                averageBoneKg,
                 averageMuscleKg
                 );
             stage2Entries.Add(entry);
@@ -171,10 +172,10 @@ public class ReportHandler
             Row(e => e.Bmi),
             Row(e => e.AverageFatKg),
             Row(e => e.AverageMuscleKg),
-            Row(e => e.LatestBoneKg),
+            Row(e => e.AverageBoneKg),
             Row(PercentOf(e => e.AverageFatKg)),
             Row(PercentOf(e => e.AverageMuscleKg)),
-            Row(PercentOf(e => e.LatestBoneKg)));
+            Row(PercentOf(e => e.AverageBoneKg)));
     }
 
     // Exponentially weighted moving average over an oldest-to-newest ordered list, so recent

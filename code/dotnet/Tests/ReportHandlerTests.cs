@@ -223,7 +223,7 @@ public class ReportHandlerTests
     }
 
     [Fact]
-    public void HandleShouldCarryTheLatestBoneReadingForward()
+    public void HandleShouldAverageBoneLikeFat()
     {
         var firstDate = new DateTime(2023, 10, 1);
 
@@ -234,11 +234,18 @@ public class ReportHandlerTests
             // Day 2 is a gap day (no weighing); day 3 has no bone reading.
             new(Guid.NewGuid(), "user", firstDate.AddDays(3), 80, false),
             new(Guid.NewGuid(), "user", firstDate.AddDays(4), 80, false, boneKg: 3.0m),
+            // By day 9 the 3.2 reading (day 1) has left the 7-day window.
+            new(Guid.NewGuid(), "user", firstDate.AddDays(9), 80, false),
         };
 
         var report = _reportHandler.GetReport(weights, 170);
 
-        report.Entries.Select(e => e.LatestBoneKg).Should().Equal(null, 3.2m, 3.2m, 3.2m, 3.0m);
+        using var _ = new AssertionScope();
+        // Null before the first reading, then carried across the gap day and the day without one.
+        report.Entries.Take(4).Select(e => e.AverageBoneKg).Should().Equal(null, 3.2m, 3.2m, 3.2m);
+        // EMA with alpha = 2/(7+1) = 0.25: 0.25 × 3.0 + 0.75 × 3.2.
+        report.Entries[4].AverageBoneKg.Should().Be(3.15m);
+        report.Entries[9].AverageBoneKg.Should().Be(3.0m);
     }
 
     [Fact]
