@@ -7,7 +7,7 @@
       @for (opt of rangeOptions; track opt.label) {
         <button
           type="button"
-          (click)="selected = opt"
+          (click)="selectRange(opt)"
           class="px-1 transition-colors"
           [class.font-bold]="opt.label === selected.label"
           [class.text-blue-500]="opt.label === selected.label"
@@ -26,18 +26,29 @@
       (landscape). In portrait the summary card follows straight after.
     -->
     <div class="flex flex-col max-h-full bg-white rounded-lg shadow-md p-2">
-    <app-weight-chart class="min-h-0" [range]="selected.range" [importantOnly]="importantOnly">
+    <app-weight-chart class="min-h-0" [range]="selected.range" [commentFilter]="commentFilter">
       <!-- Shown directly under the chart. -->
-      <div class="flex justify-center pt-1 text-sm">
-        <label class="flex items-center gap-1 text-gray-700" title="Untick to show all comments">
-          <input
-            type="checkbox"
-            class="accent-blue-500"
-            [checked]="importantOnly"
-            (change)="importantOnly = $any($event.target).checked"
-          />
-          Show only important comments
-        </label>
+      <div class="flex justify-center items-center gap-2 pt-1 text-sm text-gray-700">
+        <span>Comments:</span>
+        <!-- Segmented control: one choice at a time, the selected one in blue. -->
+        <div class="flex rounded border border-blue-500 overflow-hidden" role="group" aria-label="Comments">
+          @for (opt of commentFilterOptions; track opt.value; let first = $first) {
+            <button
+              type="button"
+              class="px-2 py-0.5 transition-colors"
+              [class.border-l]="!first"
+              [class.border-blue-500]="!first"
+              [class.bg-blue-500]="commentFilter === opt.value"
+              [class.text-white]="commentFilter === opt.value"
+              [class.bg-white]="commentFilter !== opt.value"
+              [class.text-gray-600]="commentFilter !== opt.value"
+              [attr.aria-pressed]="commentFilter === opt.value"
+              (click)="setCommentFilter(opt.value)"
+            >
+              {{ opt.label }}
+            </button>
+          }
+        </div>
       </div>
     </app-weight-chart>
     </div>

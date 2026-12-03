@@ -50,6 +50,9 @@ const TAP_SLOP_PX = 5;
 /** How far back (from the latest entry) to show; `null` means all data. */
 export type ChartRange = { days: number } | { months: number } | null;
 
+/** Which comment markers to show: every one, only important ones, or none. */
+export type CommentFilter = 'all' | 'important' | 'none';
+
 @Component({
   selector: 'app-weight-chart',
   imports: [CommonModule],
@@ -73,9 +76,9 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
   readonly readout = signal<{ text: string; left: number; top: number } | null>(null);
   /** Every day with comments. */
   private allMarkers: CommentMarker[] = [];
-  /** The markers shown: all of them, or only important ones (with only their important comments). */
+  /** The markers shown: all, only important ones (with only their important comments), or none. */
   private markers: CommentMarker[] = [];
-  private _importantOnly = false;
+  private _commentFilter: CommentFilter = 'important';
   /** Set from pointerdown until the pointer moves too far to count as a tap. */
   private tap?: { pointerId: number; x: number; y: number };
 
@@ -97,9 +100,9 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
     this.rebuild();
   }
 
-  /** Show only important comment markers. */
-  @Input() set importantOnly(value: boolean) {
-    this._importantOnly = value;
+  /** Which comment markers to show. */
+  @Input() set commentFilter(value: CommentFilter) {
+    this._commentFilter = value;
     this.markers = this.visibleMarkers();
     this.popup.set(null);
     this.readout.set(null);
@@ -173,7 +176,10 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   private visibleMarkers(): CommentMarker[] {
-    if (!this._importantOnly) {
+    if (this._commentFilter === 'none') {
+      return [];
+    }
+    if (this._commentFilter === 'all') {
       return this.allMarkers;
     }
     return this.allMarkers
