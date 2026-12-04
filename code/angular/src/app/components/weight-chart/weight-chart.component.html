@@ -72,9 +72,6 @@
           [class.text-gray-700]="!comment.important"
           [class.text-red-600]="comment.important"
         >
-          @if (comment.important) {
-            <span class="font-bold">!</span>
-          }
           {{ comment.text }}
         </p>
       }

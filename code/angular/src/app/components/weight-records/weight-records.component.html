@@ -86,9 +86,6 @@
                   (click)="startEdit(record.weightId, record.comment, record.important)"
                   [title]="record.important ? 'Edit note (important)' : 'Edit note'"
                 >
-                  @if (record.important) {
-                    <span class="font-bold" aria-label="Important">!</span>
-                  }
                   {{ record.comment }}
                 </button>
               } @else {
