@@ -53,8 +53,15 @@ export type ChartRange = { days: number } | { months: number } | null;
 /** Which comment markers to show: every one, only important ones, or none. */
 export type CommentFilter = 'all' | 'important' | 'none';
 
-/** What the chart plots: weight (kg), or body composition (for now, body fat as a % of weight). */
+/** What the chart plots: weight (kg), or body composition (fat, muscle and bone as % of weight). */
 export type ChartMeasure = 'weight' | 'composition';
+
+/** The composition lines, in series order (after x), with lifelike colours. */
+export const COMPOSITION_SERIES = [
+  { label: 'Fat', colour: '#c99a9a' },
+  { label: 'Muscle', colour: '#991b1b' },
+  { label: 'Bone', colour: '#a8a29e' },
+] as const;
 
 @Component({
   selector: 'app-weight-chart',
@@ -93,6 +100,11 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
   private report: WeightReport | null = null;
   private _range: ChartRange = { months: 3 };
   private _measure: ChartMeasure = 'weight';
+  readonly compositionSeries = COMPOSITION_SERIES;
+  /** True when showing body composition rather than weight (for the template's key). */
+  get isComposition(): boolean {
+    return this._measure === 'composition';
+  }
   /** True in the composition view when there are weights but no fat readings to chart. */
   noFatData = false;
   /** The visible x window (unix seconds); panning slides it within the data. */
@@ -163,9 +175,10 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   /**
-   * Build uPlot [x, y] arrays: x = unix seconds (ascending), y = the weight moving average,
-   * or for composition body fat as a % of that weight. Composition starts at the first fat
-   * reading (so long ranges aren't mostly empty), and is undefined if there are none.
+   * Build uPlot arrays: x = unix seconds (ascending), then y = the weight moving average, or
+   * for composition fat, muscle and bone as % of that weight (null before their first reading).
+   * Composition starts at the first fat reading (so long ranges aren't mostly empty), and is
+   * undefined if there are none.
    */
   private toChartData(report: WeightReport | null): uPlot.AlignedData | undefined {
     if (!report || report.entries.length === 0) {
@@ -183,10 +196,18 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
     if (first < 0) {
       return undefined;
     }
-    const fatPercents = sorted
-      .slice(first)
-      .map((e) => ((e.averageFatKg ?? 0) / e.averageWeight) * 100);
-    return [xs.slice(first), fatPercents];
+    const entries = sorted.slice(first);
+    const toPercents = (kg: (e: (typeof entries)[number]) => number | null) =>
+      entries.map((e) => {
+        const value = kg(e);
+        return value == null ? null : (value / e.averageWeight) * 100;
+      });
+    return [
+      xs.slice(first),
+      toPercents((e) => e.averageFatKg),
+      toPercents((e) => e.averageMuscleKg),
+      toPercents((e) => e.averageBoneKg),
+    ];
   }
 
   /** One marker per day that has comments, x matching the chart's x values. */
@@ -308,21 +329,20 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   /**
-   * Show the date and value (weight, or fat %) of the data point nearest clientX, in the plot's
+   * Show the date and value(s) (weight, or fat/muscle/bone %) of the data point nearest clientX, in the plot's
    * bottom-left corner (clear of the comment popup, which opens near the top).
    */
   private updateReadoutAt(clientX: number): void {
     const chart = this.chart;
     const wrapper = this.chartWrapper?.nativeElement;
     const xs = this.data?.[0];
-    const ys = this.data?.[1];
-    if (!chart || !wrapper || !xs || !ys) {
+    if (!chart || !wrapper || !xs) {
       return;
     }
     const overRect = chart.over.getBoundingClientRect();
     const idx = chart.posToIdx(clientX - overRect.left);
-    const y = idx != null && idx >= 0 && idx < xs.length ? ys[idx] : null;
-    if (y == null) {
+    const value = idx != null && idx >= 0 && idx < xs.length ? this.readoutValue(idx) : null;
+    if (value == null) {
       this.readout.set(null);
       return;
     }
@@ -333,10 +353,26 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
       month: 'short',
     });
     this.readout.set({
-      text: `${date} · ${y.toFixed(1)}${this._measure === 'weight' ? ' kg' : '% fat'}`,
+      text: `${date} · ${value}`,
       left: overRect.left - wrapperRect.left + 4,
       top: overRect.bottom - wrapperRect.top - 4,
     });
+  }
+
+  /**
+   * The readout's value text at data index idx: the weight in kg, or each composition
+   * figure present as a % (e.g. "Fat 23.4% · Muscle 72.1% · Bone 3.9%"). Null if none.
+   */
+  private readoutValue(idx: number): string | null {
+    if (this._measure === 'weight') {
+      const y = this.data?.[1]?.[idx];
+      return y == null ? null : `${y.toFixed(1)} kg`;
+    }
+    const parts = COMPOSITION_SERIES.flatMap((series, i) => {
+      const y = this.data?.[i + 1]?.[idx];
+      return y == null ? [] : [`${series.label} ${y.toFixed(1)}%`];
+    });
+    return parts.length ? parts.join(' · ') : null;
   }
 
   /** Show the popup for the marker near clientX, or hide it if there's none. */
@@ -536,14 +572,16 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
           value: (_self, rawValue) =>
             rawValue == null ? '--' : new Date(rawValue * 1000).toLocaleDateString(),
         },
-        {
-          label: isWeight ? 'Weight (kg)' : 'Body fat (%)',
-          stroke: '#3b82f6',
-          width: 2,
-          points: { show: false },
-        },
+        ...(isWeight
+          ? [{ label: 'Weight (kg)', stroke: '#3b82f6', width: 2, points: { show: false } }]
+          : COMPOSITION_SERIES.map((series) => ({
+              label: `${series.label} (%)`,
+              stroke: series.colour,
+              width: 2,
+              points: { show: false },
+            }))),
       ],
-      axes: [{ values: this.ukTimeAxisValues() }, { label: isWeight ? 'kg' : '% fat' }],
+      axes: [{ values: this.ukTimeAxisValues() }, { label: isWeight ? 'kg' : '%' }],
     };
   }
 
