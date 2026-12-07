@@ -25,7 +25,36 @@ namespace Api.DataAccess
                 )
                 """;
             command.ExecuteNonQuery();
+
+            AddColumnIfMissing(connection, "IsAdmin", "INTEGER NOT NULL DEFAULT 0");
         }
+
+        /// <summary>
+        /// Adds a column to the Users table if it isn't already present, so an existing
+        /// database picks up new columns (see WeightRepository's equivalent).
+        /// </summary>
+        private static void AddColumnIfMissing(SqliteConnection connection, string columnName, string columnType)
+        {
+            var pragma = connection.CreateCommand();
+            pragma.CommandText = "PRAGMA table_info(Users)";
+            using (var reader = pragma.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    if (string.Equals(reader.GetString(1), columnName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return;
+                    }
+                }
+            }
+
+            var alter = connection.CreateCommand();
+            alter.CommandText = $"ALTER TABLE Users ADD COLUMN {columnName} {columnType}";
+            alter.ExecuteNonQuery();
+        }
+
+        private static UserEntity ReadUserEntity(SqliteDataReader reader) =>
+            new(reader.GetString(0), reader.GetInt32(1), reader.GetInt64(2) != 0);
 
         /// <summary>
         /// Gets all user entries.
@@ -35,13 +64,13 @@ namespace Api.DataAccess
             using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
             var command = connection.CreateCommand();
-            command.CommandText = "SELECT UserId, HeightInCm FROM Users";
+            command.CommandText = "SELECT UserId, HeightInCm, IsAdmin FROM Users ORDER BY UserId";
 
             var results = new List<UserEntity>();
             using var reader = await command.ExecuteReaderAsync();
             while (await reader.ReadAsync())
             {
-                results.Add(new UserEntity(reader.GetString(0), reader.GetInt32(1)));
+                results.Add(ReadUserEntity(reader));
             }
             return results;
         }
@@ -51,13 +80,13 @@ namespace Api.DataAccess
             using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
             var command = connection.CreateCommand();
-            command.CommandText = "SELECT UserId, HeightInCm FROM Users WHERE UserId = $userId";
+            command.CommandText = "SELECT UserId, HeightInCm, IsAdmin FROM Users WHERE UserId = $userId";
             command.Parameters.AddWithValue("$userId", userId);
 
             using var reader = await command.ExecuteReaderAsync();
             if (await reader.ReadAsync())
             {
-                return new UserEntity(reader.GetString(0), reader.GetInt32(1));
+                return ReadUserEntity(reader);
             }
             return null;
         }
@@ -83,10 +112,68 @@ namespace Api.DataAccess
             using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
             var command = connection.CreateCommand();
-            command.CommandText = "INSERT INTO Users (UserId, HeightInCm) VALUES ($userId, $heightInCm)";
+            command.CommandText = "INSERT INTO Users (UserId, HeightInCm, IsAdmin) VALUES ($userId, $heightInCm, $isAdmin)";
             command.Parameters.AddWithValue("$userId", entity.UserId);
             command.Parameters.AddWithValue("$heightInCm", entity.HeightInCm);
+            command.Parameters.AddWithValue("$isAdmin", entity.IsAdmin ? 1 : 0);
             await command.ExecuteNonQueryAsync();
+        }
+
+        /// <summary>Changes a user's height and admin flag. Returns false if there is no such user.</summary>
+        public async Task<bool> UpdateAsync(UserEntity entity)
+        {
+            using var connection = new SqliteConnection(_connectionString);
+            await connection.OpenAsync();
+            var command = connection.CreateCommand();
+            command.CommandText = "UPDATE Users SET HeightInCm = $heightInCm, IsAdmin = $isAdmin WHERE UserId = $userId";
+            command.Parameters.AddWithValue("$userId", entity.UserId);
+            command.Parameters.AddWithValue("$heightInCm", entity.HeightInCm);
+            command.Parameters.AddWithValue("$isAdmin", entity.IsAdmin ? 1 : 0);
+            return await command.ExecuteNonQueryAsync() == 1;
+        }
+
+        public async Task<bool> AnyAdminAsync()
+        {
+            using var connection = new SqliteConnection(_connectionString);
+            await connection.OpenAsync();
+            var command = connection.CreateCommand();
+            command.CommandText = "SELECT EXISTS (SELECT 1 FROM Users WHERE IsAdmin = 1)";
+            return (long)(await command.ExecuteScalarAsync())! != 0;
+        }
+
+        /// <summary>
+        /// Bootstraps the first admin: if no user is an admin, makes <paramref name="userId"/>
+        /// one, creating their row (with <paramref name="defaultHeightInCm"/>) if needed. Does
+        /// nothing once any admin exists. Returns true if it made <paramref name="userId"/> admin.
+        /// </summary>
+        public async Task<bool> EnsureInitialAdminAsync(string userId, int defaultHeightInCm)
+        {
+            using var connection = new SqliteConnection(_connectionString);
+            await connection.OpenAsync();
+            using var transaction = connection.BeginTransaction();
+
+            var insert = connection.CreateCommand();
+            insert.Transaction = transaction;
+            insert.CommandText = """
+                INSERT OR IGNORE INTO Users (UserId, HeightInCm)
+                SELECT $userId, $heightInCm
+                WHERE NOT EXISTS (SELECT 1 FROM Users WHERE IsAdmin = 1)
+                """;
+            insert.Parameters.AddWithValue("$userId", userId);
+            insert.Parameters.AddWithValue("$heightInCm", defaultHeightInCm);
+            await insert.ExecuteNonQueryAsync();
+
+            var promote = connection.CreateCommand();
+            promote.Transaction = transaction;
+            promote.CommandText = """
+                UPDATE Users SET IsAdmin = 1
+                WHERE UserId = $userId AND NOT EXISTS (SELECT 1 FROM Users WHERE IsAdmin = 1)
+                """;
+            promote.Parameters.AddWithValue("$userId", userId);
+            var promoted = await promote.ExecuteNonQueryAsync() == 1;
+
+            await transaction.CommitAsync();
+            return promoted;
         }
 
         public async Task HardDeleteAsync(UserEntity entity)

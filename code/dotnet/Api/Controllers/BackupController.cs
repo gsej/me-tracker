@@ -23,7 +23,7 @@ public class BackupController : ControllerBase
     public async Task<Backup> GetBackup()
     {
         var users = (await _userRepository.GetAllAsync())
-            .Select(entity => new User(entity.UserId, entity.HeightInCm));
+            .Select(entity => new User(entity.UserId, entity.HeightInCm, entity.IsAdmin));
 
         var weightRecords = (await _weightRepository.GetAllAsync())
             .Select(entity => new WeightRecord(
@@ -48,6 +48,10 @@ public class BackupController : ControllerBase
         if (backup?.Users == null || backup.WeightRecords == null)
             return BadRequest("No records provided");
 
+        // Backups from before admins existed have no isAdmin; those users keep their current flag.
+        var currentAdminFlags = (await _userRepository.GetAllAsync())
+            .ToDictionary(entity => entity.UserId, entity => entity.IsAdmin);
+
         // Wipe everything, then re-insert users before weights.
         foreach (var entity in await _weightRepository.GetAllAsync())
         {
@@ -60,7 +64,8 @@ public class BackupController : ControllerBase
 
         foreach (var user in backup.Users)
         {
-            await _userRepository.AddAsync(new UserEntity(user.UserId, user.heightInCm));
+            var isAdmin = user.isAdmin ?? currentAdminFlags.GetValueOrDefault(user.UserId);
+            await _userRepository.AddAsync(new UserEntity(user.UserId, user.heightInCm, isAdmin));
         }
         foreach (var weightRecord in backup.WeightRecords)
         {
