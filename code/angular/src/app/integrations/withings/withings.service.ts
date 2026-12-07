@@ -11,9 +11,18 @@ export interface WithingsReading {
   boneKg: number | null;
 }
 
+/** Whether Withings is set up for this user, and if so whether they have connected. */
+export type WithingsState = 'hidden' | 'disconnected' | 'connected';
+const STATES: readonly WithingsState[] = ['hidden', 'disconnected', 'connected'];
+
+/** The localStorage key for the last known WithingsState. ApiKeyService clears it. */
+export const WITHINGS_STATE_KEY = 'withings_state';
+
 /**
  * Calls the API's /api/withings endpoints. They answer 404 when Withings isn't set up for
  * this user, and `latest` answers 409 when the user needs to connect (again).
+ * Also remembers the last known state in localStorage, so the UI can show it before
+ * `status` answers.
  */
 @Injectable({ providedIn: 'root' })
 export class WithingsService {
@@ -38,5 +47,15 @@ export class WithingsService {
   /** The latest weigh-in from the last 48 hours; the body is null (204) when there is none. */
   latest(): Observable<HttpResponse<WithingsReading | null>> {
     return this.http.get<WithingsReading | null>(`${this.baseUrl}/latest`, { observe: 'response' });
+  }
+
+  /** The last known state, or 'hidden' if none (or an unknown one) is saved. */
+  getCachedState(): WithingsState {
+    const value = localStorage.getItem(WITHINGS_STATE_KEY);
+    return STATES.find((s) => s === value) ?? 'hidden';
+  }
+
+  setCachedState(state: WithingsState): void {
+    localStorage.setItem(WITHINGS_STATE_KEY, state);
   }
 }

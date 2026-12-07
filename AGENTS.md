@@ -130,8 +130,9 @@ are in `README.md`. Integration code is kept apart from the rest of the app, so 
 switched off per user and others can be added alongside it:
 
 - Backend: `Api/Integrations/Withings/`, registered by one line in `Program.cs`
-  (`AddWithingsIntegration()`). It owns its own `WithingsTokens` table, which isn't part
-  of backup/restore; users just connect again. Tests: `Tests/Integrations/Withings/`.
+  (`AddWithingsIntegration()`). It owns its own `WithingsTokens` table, which isn't in
+  backups. A restore leaves it untouched; only restoring into a fresh database means users
+  connect again. Tests: `Tests/Integrations/Withings/`.
 - Frontend: `src/app/integrations/`. `withings/withings-fetch.component` is the button.
   It hands the entry form an `ExternalReading` (`external-reading.ts`) through
   `WeightInputComponent.applyReading`, which only fills in the inputs; saving is unchanged.

@@ -1,9 +1,7 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, OnInit, Output } from '@angular/core';
 import { Router } from '@angular/router';
 import { ExternalReading } from '../external-reading';
-import { WithingsService } from './withings.service';
-
-type State = 'hidden' | 'disconnected' | 'connected';
+import { WithingsService, WithingsState } from './withings.service';
 
 /** Messages for the `?withings=` result the API's OAuth callback redirects back with. */
 const CONNECT_RESULTS: Record<string, string> = {
@@ -15,7 +13,8 @@ const CONNECT_RESULTS: Record<string, string> = {
 /**
  * "Fetch from Withings" for the entry form. Emits today's weigh-in as an ExternalReading; it
  * never saves anything. Hidden when Withings isn't set up for this user (the API answers 404),
- * and offers "Connect Withings" when the user isn't connected.
+ * and offers "Connect Withings" when the user isn't connected. Starts from the last known
+ * state (localStorage) so the button doesn't wait for `status`, then corrects it.
  */
 @Component({
   selector: 'app-withings-fetch',
@@ -25,20 +24,28 @@ const CONNECT_RESULTS: Record<string, string> = {
 export class WithingsFetchComponent implements OnInit {
   @Output() reading = new EventEmitter<ExternalReading>();
 
-  state: State = 'hidden';
+  state: WithingsState;
   busy = false;
   message: string | null = null;
 
   constructor(
     private withings: WithingsService,
     private router: Router,
-  ) {}
+  ) {
+    this.state = withings.getCachedState();
+  }
 
   ngOnInit() {
     this.showConnectResult();
     this.withings.status().subscribe({
-      next: (status) => (this.state = status.connected ? 'connected' : 'disconnected'),
-      error: () => (this.state = 'hidden'),
+      next: (status) => this.setState(status.connected ? 'connected' : 'disconnected'),
+      error: (error) => {
+        // 404: Withings isn't set up for this user. Anything else (offline, 5xx) is
+        // probably temporary, so keep the last known state.
+        if (error.status === 404) {
+          this.setState('hidden');
+        }
+      },
     });
   }
 
@@ -76,13 +83,18 @@ export class WithingsFetchComponent implements OnInit {
       error: (error) => {
         this.busy = false;
         if (error.status === 409) {
-          this.state = 'disconnected';
+          this.setState('disconnected');
           this.message = 'Withings needs connecting again';
         } else {
           this.message = 'Could not fetch from Withings';
         }
       },
     });
+  }
+
+  private setState(state: WithingsState) {
+    this.state = state;
+    this.withings.setCachedState(state);
   }
 
   /** Shows the result of a connect attempt once, then drops `?withings=` from the URL. */
