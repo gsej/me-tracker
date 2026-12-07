@@ -18,6 +18,7 @@ import {
   WeightReport,
   ReportComment,
 } from '../../services/weight-report.service';
+import { ChartPreferencesService } from '../../services/chart-preferences.service';
 
 /** A day with comments, drawn as a marker line on the chart. */
 interface CommentMarker {
@@ -56,11 +57,14 @@ export type CommentFilter = 'all' | 'important' | 'none';
 /** What the chart plots: weight (kg), or body composition (fat, muscle and bone as % of weight). */
 export type ChartMeasure = 'weight' | 'composition';
 
-/** The composition lines, in series order (after x), with lifelike colours. */
+/**
+ * The composition lines, in series order (after x). Bright, distinct colours, clear of the
+ * amber and red comment markers, that also carry the key's white tick.
+ */
 export const COMPOSITION_SERIES = [
-  { label: 'Fat', colour: '#c99a9a' },
-  { label: 'Muscle', colour: '#991b1b' },
-  { label: 'Bone', colour: '#a8a29e' },
+  { label: 'Fat', colour: '#9333ea' },
+  { label: 'Muscle', colour: '#16a34a' },
+  { label: 'Bone', colour: '#2563eb' },
 ] as const;
 
 @Component({
@@ -72,6 +76,7 @@ export const COMPOSITION_SERIES = [
 })
 export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
   private readonly weightReportService = inject(WeightReportService);
+  private readonly preferences = inject(ChartPreferencesService);
 
   readonly isLoading$ = this.weightReportService.isLoading$;
   readonly error$ = this.weightReportService.error$;
@@ -101,6 +106,8 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
   private _range: ChartRange = { months: 3 };
   private _measure: ChartMeasure = 'weight';
   readonly compositionSeries = COMPOSITION_SERIES;
+  /** Which composition lines are drawn (series order); sticky, and at least one is always on. */
+  compositionShown: boolean[] = this.savedCompositionShown();
   /** True when showing body composition rather than weight (for the template's key). */
   get isComposition(): boolean {
     return this._measure === 'composition';
@@ -133,6 +140,32 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
     this.popup.set(null);
     this.readout.set(null);
     this.chart?.redraw(false, false);
+  }
+
+  /**
+   * Show or hide one composition line (the key's buttons). uPlot rescales the % axis to the
+   * lines still shown; the x window is untouched. The last line shown can't be turned off.
+   */
+  toggleSeries(i: number): void {
+    const shown = [...this.compositionShown];
+    shown[i] = !shown[i];
+    if (!shown.some((s) => s)) {
+      return;
+    }
+    this.compositionShown = shown;
+    this.preferences.setCompositionShown(shown);
+    this.readout.set(null);
+    if (this.chart && this.isComposition) {
+      this.chart.setSeries(i + 1, { show: shown[i] });
+    }
+  }
+
+  /** The saved composition lines, or all shown if nothing valid (or none shown) is saved. */
+  private savedCompositionShown(): boolean[] {
+    const saved = this.preferences.getCompositionShown();
+    return saved?.length === COMPOSITION_SERIES.length && saved.some((s) => s)
+      ? saved
+      : COMPOSITION_SERIES.map(() => true);
   }
 
   ngOnInit(): void {
@@ -361,7 +394,7 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
 
   /**
    * The readout's value text at data index idx: the weight in kg, or each composition
-   * figure present as a % (e.g. "Fat 23.4% · Muscle 72.1% · Bone 3.9%"). Null if none.
+   * figure shown and present as a % (e.g. "Fat 23.4% · Muscle 72.1% · Bone 3.9%"). Null if none.
    */
   private readoutValue(idx: number): string | null {
     if (this._measure === 'weight') {
@@ -370,7 +403,7 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
     }
     const parts = COMPOSITION_SERIES.flatMap((series, i) => {
       const y = this.data?.[i + 1]?.[idx];
-      return y == null ? [] : [`${series.label} ${y.toFixed(1)}%`];
+      return y == null || !this.compositionShown[i] ? [] : [`${series.label} ${y.toFixed(1)}%`];
     });
     return parts.length ? parts.join(' · ') : null;
   }
@@ -574,10 +607,12 @@ export class WeightChartComponent implements OnInit, AfterViewInit, OnDestroy {
         },
         ...(isWeight
           ? [{ label: 'Weight (kg)', stroke: '#3b82f6', width: 2, points: { show: false } }]
-          : COMPOSITION_SERIES.map((series) => ({
+          : COMPOSITION_SERIES.map((series, i) => ({
               label: `${series.label} (%)`,
+              show: this.compositionShown[i],
               stroke: series.colour,
-              width: 2,
+              // Heavier than the weight line, so the colours are easy to tell apart.
+              width: 3,
               points: { show: false },
             }))),
       ],

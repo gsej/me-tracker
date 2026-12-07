@@ -10,8 +10,8 @@ export type Units = 'kg' | '%';
 const UNITS: readonly Units[] = ['kg', '%'];
 
 /**
- * Remembers the chart page's choices (measure, comment filter, time range, summary units)
- * in localStorage.
+ * Remembers the chart page's choices (measure, composition lines shown, comment filter,
+ * time range, summary units) in localStorage.
  */
 @Injectable({ providedIn: 'root' })
 export class ChartPreferencesService {
@@ -19,6 +19,24 @@ export class ChartPreferencesService {
   private readonly rangeKey = 'chart_range';
   private readonly summaryUnitsKey = 'chart_summary_units';
   private readonly measureKey = 'chart_measure';
+  private readonly compositionShownKey = 'chart_composition_series';
+
+  /**
+   * Which composition lines (fat, muscle, bone, in series order) are shown, or null if
+   * nothing valid is saved. The caller checks the length against its series.
+   */
+  getCompositionShown(): boolean[] | null {
+    try {
+      const value: unknown = JSON.parse(localStorage.getItem(this.compositionShownKey) ?? 'null');
+      return Array.isArray(value) && value.every((v) => typeof v === 'boolean') ? value : null;
+    } catch {
+      return null;
+    }
+  }
+
+  setCompositionShown(value: boolean[]): void {
+    localStorage.setItem(this.compositionShownKey, JSON.stringify(value));
+  }
 
   /** The saved measure, or 'weight' if none (or an unknown one) is saved. */
   getMeasure(): ChartMeasure {
