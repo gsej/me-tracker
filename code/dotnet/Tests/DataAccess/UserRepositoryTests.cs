@@ -68,6 +68,7 @@ public class UserRepositoryTests : IDisposable
 
         var loaded = await _repository.GetByIdAsync("alice");
         loaded!.IsAdmin.Should().BeFalse();
+        loaded.WithingsEnabled.Should().BeFalse();
     }
 
     [Fact]
@@ -93,6 +94,7 @@ public class UserRepositoryTests : IDisposable
             var loaded = await repository.GetByIdAsync("alice");
             loaded!.HeightInCm.Should().Be(172);
             loaded.IsAdmin.Should().BeFalse();
+            loaded.WithingsEnabled.Should().BeFalse();
         }
         finally
         {
@@ -102,16 +104,17 @@ public class UserRepositoryTests : IDisposable
     }
 
     [Fact]
-    public async Task UpdateAsync_ChangesHeightAndAdmin()
+    public async Task UpdateAsync_ChangesHeightAndFlags()
     {
         await _repository.AddAsync(new UserEntity("alice", 172));
 
-        var updated = await _repository.UpdateAsync(new UserEntity("alice", 180, isAdmin: true));
+        var updated = await _repository.UpdateAsync(new UserEntity("alice", 180, isAdmin: true, withingsEnabled: true));
 
         updated.Should().BeTrue();
         var loaded = await _repository.GetByIdAsync("alice");
         loaded!.HeightInCm.Should().Be(180);
         loaded.IsAdmin.Should().BeTrue();
+        loaded.WithingsEnabled.Should().BeTrue();
     }
 
     [Fact]

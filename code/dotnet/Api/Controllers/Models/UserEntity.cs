@@ -6,11 +6,12 @@ public class UserEntity
     {
     }
 
-    public UserEntity(string userId, int heightInCm, bool isAdmin = false)
+    public UserEntity(string userId, int heightInCm, bool isAdmin = false, bool withingsEnabled = false)
     {
         UserId = userId;
         HeightInCm = heightInCm;
         IsAdmin = isAdmin;
+        WithingsEnabled = withingsEnabled;
     }
 
     public string UserId { get; init; } = null!;
@@ -19,4 +20,7 @@ public class UserEntity
 
     /// <summary>Admins can view and change every user (see UserController).</summary>
     public bool IsAdmin { get; set; }
+
+    /// <summary>Whether the user may use the Withings integration (set by an admin).</summary>
+    public bool WithingsEnabled { get; set; }
 }

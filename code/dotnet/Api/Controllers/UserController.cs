@@ -6,12 +6,13 @@ using Microsoft.AspNetCore.Mvc;
 namespace Api.Controllers;
 
 /// <summary>A user as the API returns it, to the user themselves or to an admin.</summary>
-public record UserDetails(string UserId, int HeightInCm, bool IsAdmin)
+public record UserDetails(string UserId, int HeightInCm, bool IsAdmin, bool WithingsEnabled)
 {
-    public static UserDetails From(UserEntity entity) => new(entity.UserId, entity.HeightInCm, entity.IsAdmin);
+    public static UserDetails From(UserEntity entity) =>
+        new(entity.UserId, entity.HeightInCm, entity.IsAdmin, entity.WithingsEnabled);
 }
 
-public record UpdateUserRequest(int HeightInCm, bool IsAdmin);
+public record UpdateUserRequest(int HeightInCm, bool IsAdmin, bool WithingsEnabled);
 
 /// <summary>
 /// The calling user (<c>/api/me</c>), and, for admins only, every user (<c>/api/users</c>).
@@ -54,7 +55,7 @@ public class UserController : ControllerBase
         if (userId == UserId && !request.IsAdmin)
             return BadRequest("You can't remove your own admin rights");
 
-        var entity = new UserEntity(userId, request.HeightInCm, request.IsAdmin);
+        var entity = new UserEntity(userId, request.HeightInCm, request.IsAdmin, request.WithingsEnabled);
         if (!await _userRepository.UpdateAsync(entity))
             return NotFound();
 

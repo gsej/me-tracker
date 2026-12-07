@@ -27,6 +27,7 @@ namespace Api.DataAccess
             command.ExecuteNonQuery();
 
             AddColumnIfMissing(connection, "IsAdmin", "INTEGER NOT NULL DEFAULT 0");
+            AddColumnIfMissing(connection, "WithingsEnabled", "INTEGER NOT NULL DEFAULT 0");
         }
 
         /// <summary>
@@ -54,7 +55,7 @@ namespace Api.DataAccess
         }
 
         private static UserEntity ReadUserEntity(SqliteDataReader reader) =>
-            new(reader.GetString(0), reader.GetInt32(1), reader.GetInt64(2) != 0);
+            new(reader.GetString(0), reader.GetInt32(1), reader.GetInt64(2) != 0, reader.GetInt64(3) != 0);
 
         /// <summary>
         /// Gets all user entries.
@@ -64,7 +65,7 @@ namespace Api.DataAccess
             using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
             var command = connection.CreateCommand();
-            command.CommandText = "SELECT UserId, HeightInCm, IsAdmin FROM Users ORDER BY UserId";
+            command.CommandText = "SELECT UserId, HeightInCm, IsAdmin, WithingsEnabled FROM Users ORDER BY UserId";
 
             var results = new List<UserEntity>();
             using var reader = await command.ExecuteReaderAsync();
@@ -80,7 +81,7 @@ namespace Api.DataAccess
             using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
             var command = connection.CreateCommand();
-            command.CommandText = "SELECT UserId, HeightInCm, IsAdmin FROM Users WHERE UserId = $userId";
+            command.CommandText = "SELECT UserId, HeightInCm, IsAdmin, WithingsEnabled FROM Users WHERE UserId = $userId";
             command.Parameters.AddWithValue("$userId", userId);
 
             using var reader = await command.ExecuteReaderAsync();
@@ -112,23 +113,31 @@ namespace Api.DataAccess
             using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
             var command = connection.CreateCommand();
-            command.CommandText = "INSERT INTO Users (UserId, HeightInCm, IsAdmin) VALUES ($userId, $heightInCm, $isAdmin)";
+            command.CommandText = """
+                INSERT INTO Users (UserId, HeightInCm, IsAdmin, WithingsEnabled)
+                VALUES ($userId, $heightInCm, $isAdmin, $withingsEnabled)
+                """;
             command.Parameters.AddWithValue("$userId", entity.UserId);
             command.Parameters.AddWithValue("$heightInCm", entity.HeightInCm);
             command.Parameters.AddWithValue("$isAdmin", entity.IsAdmin ? 1 : 0);
+            command.Parameters.AddWithValue("$withingsEnabled", entity.WithingsEnabled ? 1 : 0);
             await command.ExecuteNonQueryAsync();
         }
 
-        /// <summary>Changes a user's height and admin flag. Returns false if there is no such user.</summary>
+        /// <summary>Changes a user's height and flags. Returns false if there is no such user.</summary>
         public async Task<bool> UpdateAsync(UserEntity entity)
         {
             using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
             var command = connection.CreateCommand();
-            command.CommandText = "UPDATE Users SET HeightInCm = $heightInCm, IsAdmin = $isAdmin WHERE UserId = $userId";
+            command.CommandText = """
+                UPDATE Users SET HeightInCm = $heightInCm, IsAdmin = $isAdmin, WithingsEnabled = $withingsEnabled
+                WHERE UserId = $userId
+                """;
             command.Parameters.AddWithValue("$userId", entity.UserId);
             command.Parameters.AddWithValue("$heightInCm", entity.HeightInCm);
             command.Parameters.AddWithValue("$isAdmin", entity.IsAdmin ? 1 : 0);
+            command.Parameters.AddWithValue("$withingsEnabled", entity.WithingsEnabled ? 1 : 0);
             return await command.ExecuteNonQueryAsync() == 1;
         }
 

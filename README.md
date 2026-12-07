@@ -75,10 +75,11 @@ their own Withings account. It is off unless configured.
    `https://me-tracker.gsej.co.uk/api/withings/callback`. The free plan normally needs a
    Withings+ subscription per user; me-tracker has an exemption from Withings.
 2. Add the app's details to `ansible/secrets/.env` (see `ansible/secrets/env.sample`):
-   `Withings__ClientId`, `Withings__ClientSecret`, `Withings__RedirectUri`,
-   `Withings__AppUrl`, and `Withings__EnabledUsers` (the me-tracker user IDs allowed to
-   use it, comma-separated). Then deploy.
-3. Each user opens the app and taps "Connect Withings" on the entry page, then allows
+   `Withings__ClientId`, `Withings__ClientSecret`, `Withings__RedirectUri` and
+   `Withings__AppUrl`. Then deploy.
+3. An admin ticks **Withings** for each user who should have it, on the Users page.
+4. Each user opens the app and taps "Connect Withings" on the entry page, then allows
    access on the Withings site. They return to the app connected.
 
-To turn it off for someone, remove them from `Withings__EnabledUsers` and redeploy.
+To turn it off for someone, untick **Withings** for them on the Users page. Their
+Withings connection is kept, so ticking it again later needs no reconnecting.

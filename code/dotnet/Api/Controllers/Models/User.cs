@@ -1,10 +1,11 @@
 namespace Api.Controllers.Models;
 
 /// <summary>
-/// A user in a backup. <paramref name="isAdmin"/> is null in backups made before admins
-/// existed; a restore then keeps the user's current flag.
+/// A user in a backup. <paramref name="isAdmin"/> and <paramref name="withingsEnabled"/> are
+/// null in backups made before those flags existed; a restore then keeps the user's current flag.
 /// </summary>
 public record User(
     string UserId,
     int heightInCm,
-    bool? isAdmin = null);
+    bool? isAdmin = null,
+    bool? withingsEnabled = null);

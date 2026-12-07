@@ -8,6 +8,8 @@ export interface UserDetails {
   userId: string;
   heightInCm: number;
   isAdmin: boolean;
+  /** An admin has turned on the Withings integration for this user. */
+  withingsEnabled: boolean;
 }
 
 /** Who the API key belongs to, from /api/me. AppComponent loads it once at startup. */

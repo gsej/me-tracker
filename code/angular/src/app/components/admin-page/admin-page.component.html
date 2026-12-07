@@ -14,6 +14,8 @@
             <span class="text-sm text-gray-500">
               {{ user.heightInCm }} cm@if (user.isAdmin) {
                 · admin
+              }@if (user.withingsEnabled) {
+                · Withings
               }
             </span>
           </button>
@@ -42,6 +44,12 @@
             @if (isSelf) {
               <span class="text-gray-400">(you can't remove your own)</span>
             }
+          </label>
+        </div>
+        <div class="mb-4">
+          <label class="flex items-center gap-2 text-sm text-gray-700">
+            <input type="checkbox" name="withingsEnabled" [(ngModel)]="withingsEnabled" />
+            Withings
           </label>
         </div>
         <button

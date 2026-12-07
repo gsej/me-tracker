@@ -23,7 +23,7 @@ public class BackupController : ControllerBase
     public async Task<Backup> GetBackup()
     {
         var users = (await _userRepository.GetAllAsync())
-            .Select(entity => new User(entity.UserId, entity.HeightInCm, entity.IsAdmin));
+            .Select(entity => new User(entity.UserId, entity.HeightInCm, entity.IsAdmin, entity.WithingsEnabled));
 
         var weightRecords = (await _weightRepository.GetAllAsync())
             .Select(entity => new WeightRecord(
@@ -48,9 +48,9 @@ public class BackupController : ControllerBase
         if (backup?.Users == null || backup.WeightRecords == null)
             return BadRequest("No records provided");
 
-        // Backups from before admins existed have no isAdmin; those users keep their current flag.
-        var currentAdminFlags = (await _userRepository.GetAllAsync())
-            .ToDictionary(entity => entity.UserId, entity => entity.IsAdmin);
+        // Backups from before a flag existed don't have it; those users keep their current value.
+        var currentUsers = (await _userRepository.GetAllAsync())
+            .ToDictionary(entity => entity.UserId);
 
         // Wipe everything, then re-insert users before weights.
         foreach (var entity in await _weightRepository.GetAllAsync())
@@ -64,8 +64,10 @@ public class BackupController : ControllerBase
 
         foreach (var user in backup.Users)
         {
-            var isAdmin = user.isAdmin ?? currentAdminFlags.GetValueOrDefault(user.UserId);
-            await _userRepository.AddAsync(new UserEntity(user.UserId, user.heightInCm, isAdmin));
+            var current = currentUsers.GetValueOrDefault(user.UserId);
+            var isAdmin = user.isAdmin ?? current?.IsAdmin ?? false;
+            var withingsEnabled = user.withingsEnabled ?? current?.WithingsEnabled ?? false;
+            await _userRepository.AddAsync(new UserEntity(user.UserId, user.heightInCm, isAdmin, withingsEnabled));
         }
         foreach (var weightRecord in backup.WeightRecords)
         {

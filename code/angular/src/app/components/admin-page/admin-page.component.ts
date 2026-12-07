@@ -6,7 +6,7 @@ import { AdminUsersService } from './admin-users.service';
 
 /**
  * The admin page (only shown to admins): every user, and a form to change the selected
- * user's height and admin flag. Users can't be created here; they appear once they have
+ * user's height, admin flag and Withings access. Users can't be created here; they appear once they have
  * used the app with their API key.
  */
 @Component({
@@ -23,6 +23,7 @@ export class AdminPageComponent implements OnInit {
   selected: UserDetails | null = null;
   heightInCm = 0;
   isAdmin = false;
+  withingsEnabled = false;
   busy = false;
   message: string | null = null;
 
@@ -48,6 +49,7 @@ export class AdminPageComponent implements OnInit {
     this.selected = user;
     this.heightInCm = user.heightInCm;
     this.isAdmin = user.isAdmin;
+    this.withingsEnabled = user.withingsEnabled;
     this.message = null;
   }
 
@@ -61,20 +63,22 @@ export class AdminPageComponent implements OnInit {
     }
     this.busy = true;
     this.message = null;
-    this.adminUsers.update(this.selected.userId, this.heightInCm, this.isAdmin).subscribe({
-      next: (user) => {
-        this.busy = false;
-        this.users = this.users.map((u) => (u.userId === user.userId ? user : u));
-        this.selected = user;
-        this.message = `Saved ${user.userId}`;
-      },
-      error: (error: HttpErrorResponse) => {
-        this.busy = false;
-        this.message =
-          error.status === 400 && typeof error.error === 'string'
-            ? error.error
-            : 'Could not save';
-      },
-    });
+    this.adminUsers
+      .update(this.selected.userId, this.heightInCm, this.isAdmin, this.withingsEnabled)
+      .subscribe({
+        next: (user) => {
+          this.busy = false;
+          this.users = this.users.map((u) => (u.userId === user.userId ? user : u));
+          this.selected = user;
+          this.message = `Saved ${user.userId}`;
+        },
+        error: (error: HttpErrorResponse) => {
+          this.busy = false;
+          this.message =
+            error.status === 400 && typeof error.error === 'string'
+              ? error.error
+              : 'Could not save';
+        },
+      });
   }
 }

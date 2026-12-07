@@ -1,6 +1,8 @@
 using System.Net;
 using System.Net.Http.Json;
 using Api;
+using Api.DataAccess;
+using Api.Filters;
 using Api.Integrations.Withings;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
@@ -26,9 +28,13 @@ public class WithingsApiTests : IDisposable
 
     public void Dispose() => _baseFactory.Dispose();
 
-    /// <summary>The API with Withings configured, enabled for <paramref name="enabledUsers"/>, and a stubbed client.</summary>
-    private WebApplicationFactory<Program> WithWithings(string enabledUsers) =>
-        _baseFactory.WithWebHostBuilder(builder =>
+    /// <summary>
+    /// The API with Withings configured, a stubbed client, and Withings turned on (as an admin
+    /// would) for the comma-separated <paramref name="enabledUsers"/>.
+    /// </summary>
+    private WebApplicationFactory<Program> WithWithings(string enabledUsers)
+    {
+        var factory = _baseFactory.WithWebHostBuilder(builder =>
         {
             builder.ConfigureAppConfiguration((_, config) =>
             {
@@ -38,7 +44,6 @@ public class WithingsApiTests : IDisposable
                     ["Withings:ClientSecret"] = "client-secret",
                     ["Withings:RedirectUri"] = "https://api.example.test/api/withings/callback",
                     ["Withings:AppUrl"] = AppUrl,
-                    ["Withings:EnabledUsers"] = enabledUsers,
                 });
             });
             builder.ConfigureTestServices(services =>
@@ -47,6 +52,18 @@ public class WithingsApiTests : IDisposable
                 services.AddSingleton<TimeProvider>(_time);
             });
         });
+
+        using var scope = factory.Services.CreateScope();
+        var users = scope.ServiceProvider.GetRequiredService<UserRepository>();
+        foreach (var userId in enabledUsers.Split(','))
+        {
+            users.EnsureExistsAsync(userId, ApiKeyAuthFilter.SeededHeightInCm).GetAwaiter().GetResult();
+            var user = users.GetByIdAsync(userId).GetAwaiter().GetResult()!;
+            user.WithingsEnabled = true;
+            users.UpdateAsync(user).GetAwaiter().GetResult();
+        }
+        return factory;
+    }
 
     private static HttpClient Client(WebApplicationFactory<Program> factory, string? apiKey)
     {
@@ -102,6 +119,22 @@ public class WithingsApiTests : IDisposable
         var response = await client.GetAsync("/api/withings/status");
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Status_AfterAnAdminTurnsWithingsOnForAUser_IsFound()
+    {
+        // alice is the admin (Admin:InitialUser) and has Withings; bob doesn't yet.
+        var factory = WithWithings("alice");
+        var bob = Client(factory, ApiTestFactory.BobKey);
+        (await bob.GetAsync("/api/withings/status")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+
+        var put = await Client(factory, ApiTestFactory.AliceKey).PutAsJsonAsync(
+            $"/api/users/{ApiTestFactory.BobUserId}",
+            new Api.Controllers.UpdateUserRequest(ApiKeyAuthFilter.SeededHeightInCm, false, true));
+
+        put.StatusCode.Should().Be(HttpStatusCode.OK);
+        (await bob.GetAsync("/api/withings/status")).StatusCode.Should().Be(HttpStatusCode.OK);
     }
 
     [Fact]

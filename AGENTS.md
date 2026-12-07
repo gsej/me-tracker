@@ -73,13 +73,13 @@ The service worker is off in `ng serve`, so the banner never shows in local dev.
 
 - **API-key auth** via the `X-API-Key` header (`ApiKeyAuthFilter`); keys come from
   the `ApiKeys` config value. Every request is scoped to the key's `UserId`.
-- **Users and admins.** A `Users` row (`UserId`, `HeightInCm`, `IsAdmin`) is created the
-  first time a key's user authenticates. `GET /api/me` returns the caller. Admins also
-  get `GET /api/users` and `PUT /api/users/{userId}` (height and admin flag; `AdminFilter`
+- **Users and admins.** A `Users` row (`UserId`, `HeightInCm`, `IsAdmin`, `WithingsEnabled`)
+  is created the first time a key's user authenticates. `GET /api/me` returns the caller.
+  Admins also get `GET /api/users` and `PUT /api/users/{userId}` (height and flags; `AdminFilter`
   answers 403 to anyone else); an admin can't remove their own admin flag. The first
   admin comes from `Admin__InitialUser`, applied at startup only while no user is an
-  admin (`InitialAdmin.cs`). Backups include `isAdmin`; older backups without it keep the
-  current flags. The frontend shows admins a 4th page, `admin` (`components/admin-page/`).
+  admin (`InitialAdmin.cs`). Backups include `isAdmin` and `withingsEnabled`; older
+  backups without them keep the current flags. The frontend shows admins a 4th page, `admin` (`components/admin-page/`).
   Users can't be created from the UI; that still needs an API key in config.
 - **Per-user isolation** is a real invariant — repositories filter by `userId`;
   one user must never read another's data. Keep it covered by tests.
@@ -145,7 +145,8 @@ switched off per user and others can be added alongside it:
   It hands the entry form an `ExternalReading` (`external-reading.ts`) through
   `WeightInputComponent.applyReading`, which only fills in the inputs; saving is unchanged.
 - Every `/api/withings/*` endpoint answers **404** unless the `Withings__*` config is
-  complete and the user is in `Withings__EnabledUsers`. The frontend hides the button on 404.
+  complete and the user has `Users.WithingsEnabled` (an admin sets it on the Users page;
+  `WithingsAvailabilityFilter` checks it). The frontend hides the button on 404.
 - OAuth: `connect` returns the Withings authorise URL with a one-time `state` (held in
   memory for 10 minutes, so an API restart just means starting again). `callback` takes no
   API key: `state` identifies the user. It stores the tokens and redirects to the app with

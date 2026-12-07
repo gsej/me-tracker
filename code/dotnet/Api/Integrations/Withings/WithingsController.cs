@@ -1,3 +1,4 @@
+using Api.DataAccess;
 using Api.Filters;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -36,6 +37,7 @@ public class WithingsController : ControllerBase
     private readonly WithingsStateStore _stateStore;
     private readonly WithingsTokenRepository _tokenRepository;
     private readonly IWithingsClient _client;
+    private readonly UserRepository _userRepository;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<WithingsController> _logger;
 
@@ -44,6 +46,7 @@ public class WithingsController : ControllerBase
         WithingsStateStore stateStore,
         WithingsTokenRepository tokenRepository,
         IWithingsClient client,
+        UserRepository userRepository,
         TimeProvider timeProvider,
         ILogger<WithingsController> logger)
     {
@@ -51,6 +54,7 @@ public class WithingsController : ControllerBase
         _stateStore = stateStore;
         _tokenRepository = tokenRepository;
         _client = client;
+        _userRepository = userRepository;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -91,7 +95,7 @@ public class WithingsController : ControllerBase
     public async Task<IActionResult> Callback(string? code, string? state, string? error)
     {
         var userId = state == null ? null : _stateStore.Take(state);
-        if (userId == null || !_options.IsEnabledFor(userId))
+        if (userId == null || !await WithingsAvailabilityFilter.IsEnabledForAsync(_userRepository, userId))
         {
             return BadRequest("Unknown or expired Withings connection request. Start again from me-tracker.");
         }
@@ -179,18 +183,25 @@ public class WithingsController : ControllerBase
 
 /// <summary>
 /// Hides the Withings endpoints (404) unless the integration is configured and, once the API key
-/// filter has identified the caller, enabled for that user. Runs after authorisation filters.
+/// filter has identified the caller, enabled for that user (<c>Users.WithingsEnabled</c>, set by
+/// an admin). Runs after authorisation filters.
 /// </summary>
-public class WithingsAvailabilityFilter : IActionFilter
+public class WithingsAvailabilityFilter : IAsyncActionFilter
 {
     private readonly WithingsOptions _options;
+    private readonly UserRepository _userRepository;
 
-    public WithingsAvailabilityFilter(IOptions<WithingsOptions> options)
+    public WithingsAvailabilityFilter(IOptions<WithingsOptions> options, UserRepository userRepository)
     {
         _options = options.Value;
+        _userRepository = userRepository;
     }
 
-    public void OnActionExecuting(ActionExecutingContext context)
+    /// <summary>Whether an admin has turned Withings on for <paramref name="userId"/>.</summary>
+    public static async Task<bool> IsEnabledForAsync(UserRepository userRepository, string userId) =>
+        (await userRepository.GetByIdAsync(userId))?.WithingsEnabled == true;
+
+    public async Task OnActionExecutionAsync(ActionExecutingContext context, ActionExecutionDelegate next)
     {
         if (!_options.IsConfigured)
         {
@@ -199,13 +210,12 @@ public class WithingsAvailabilityFilter : IActionFilter
         }
 
         if (context.HttpContext.Items.TryGetValue(ApiKeyAuthFilter.UserIdKeyname, out var userId)
-            && !_options.IsEnabledFor((string)userId!))
+            && !await IsEnabledForAsync(_userRepository, (string)userId!))
         {
             context.Result = new NotFoundResult();
+            return;
         }
-    }
 
-    public void OnActionExecuted(ActionExecutedContext context)
-    {
+        await next();
     }
 }

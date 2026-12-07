@@ -62,7 +62,7 @@ public class UserApiTests : IDisposable
 
         var get = await client.GetAsync("/api/users");
         var put = await client.PutAsJsonAsync($"/api/users/{ApiTestFactory.BobUserId}",
-            new UpdateUserRequest(180, true));
+            new UpdateUserRequest(180, true, false));
 
         get.StatusCode.Should().Be(HttpStatusCode.Forbidden);
         put.StatusCode.Should().Be(HttpStatusCode.Forbidden);
@@ -88,12 +88,13 @@ public class UserApiTests : IDisposable
         var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
 
         var response = await client.PutAsJsonAsync($"/api/users/{ApiTestFactory.BobUserId}",
-            new UpdateUserRequest(175, true));
+            new UpdateUserRequest(175, true, true));
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         var bob = await _factory.CreateClientWithKey(ApiTestFactory.BobKey).GetFromJsonAsync<UserDetails>("/api/me");
         bob!.HeightInCm.Should().Be(175);
         bob.IsAdmin.Should().BeTrue();
+        bob.WithingsEnabled.Should().BeTrue();
     }
 
     [Fact]
@@ -101,7 +102,7 @@ public class UserApiTests : IDisposable
     {
         var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
 
-        var response = await client.PutAsJsonAsync("/api/users/nobody", new UpdateUserRequest(175, false));
+        var response = await client.PutAsJsonAsync("/api/users/nobody", new UpdateUserRequest(175, false, false));
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
@@ -112,7 +113,7 @@ public class UserApiTests : IDisposable
         var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
 
         var response = await client.PutAsJsonAsync($"/api/users/{ApiTestFactory.AliceUserId}",
-            new UpdateUserRequest(180, false));
+            new UpdateUserRequest(180, false, false));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
         var me = await client.GetFromJsonAsync<UserDetails>("/api/me");
@@ -125,7 +126,7 @@ public class UserApiTests : IDisposable
         var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
 
         var response = await client.PutAsJsonAsync($"/api/users/{ApiTestFactory.AliceUserId}",
-            new UpdateUserRequest(0, true));
+            new UpdateUserRequest(0, true, false));
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
     }

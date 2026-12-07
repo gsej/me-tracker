@@ -1,3 +1,4 @@
+using Api.Controllers;
 using System.Net;
 using System.Net.Http.Json;
 using Api.Controllers.Models;
@@ -166,14 +167,14 @@ public class BackupApiTests : IDisposable
         await client.PostAsJsonAsync("/api/backup/restore", new Backup(
             new[]
             {
-                new User(ApiTestFactory.AliceUserId, 180, true),
-                new User(ApiTestFactory.BobUserId, 170, true),
+                new User(ApiTestFactory.AliceUserId, 180, true, true),
+                new User(ApiTestFactory.BobUserId, 170, true, true),
             },
             Array.Empty<WeightRecord>()));
 
         var backup = await client.GetFromJsonAsync<Backup>("/api/backup");
 
-        backup!.Users!.Should().OnlyContain(u => u.isAdmin == true);
+        backup!.Users!.Should().OnlyContain(u => u.isAdmin == true && u.withingsEnabled == true);
     }
 
     [Fact]
@@ -195,5 +196,21 @@ public class BackupApiTests : IDisposable
         var users = backup!.Users!.ToDictionary(u => u.UserId);
         users[ApiTestFactory.AliceUserId].isAdmin.Should().BeTrue();
         users[ApiTestFactory.BobUserId].isAdmin.Should().BeFalse();
+    }
+    [Fact]
+    public async Task Restore_OfABackupWithoutWithingsFlags_KeepsCurrentFlags()
+    {
+        var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
+        await client.PutAsJsonAsync($"/api/users/{ApiTestFactory.AliceUserId}",
+            new UpdateUserRequest(180, true, true));
+
+        // A backup from before the Withings flag has no withingsEnabled.
+        await client.PostAsJsonAsync("/api/backup/restore", new Backup(
+            new[] { new User(ApiTestFactory.AliceUserId, 180, true) },
+            Array.Empty<WeightRecord>()));
+
+        var backup = await client.GetFromJsonAsync<Backup>("/api/backup");
+
+        backup!.Users!.Single().withingsEnabled.Should().BeTrue();
     }
 }
