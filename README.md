@@ -57,7 +57,8 @@ Compare against `git rev-parse --short HEAD` to confirm the new image is serving
 ## Admin users
 
 Admins see a 4th page, **Users**, where they can change any user's height and admin
-flag. The first admin is set by `Admin__InitialUser` in `ansible/secrets/.env`, e.g.
+flag; other users see a read-only **Me** page with their own details instead. Backup
+(`GET /api/backup`) and restore (`POST /api/backup/restore`) are admin-only. The first admin is set by `Admin__InitialUser` in `ansible/secrets/.env`, e.g.
 `Admin__InitialUser=gsej`. At startup, if no user is an admin, the API makes that user
 one (creating their user row if needed). Once any admin exists the setting does nothing,
 so it only matters for a new database, or one where every admin has been removed (a

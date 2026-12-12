@@ -13,6 +13,37 @@ public class BackupApiTests : IDisposable
     public void Dispose() => _factory.Dispose();
 
     [Fact]
+    public async Task Backup_ForANonAdmin_IsForbidden()
+    {
+        var client = _factory.CreateClientWithKey(ApiTestFactory.BobKey);
+
+        var response = await client.GetAsync("/api/backup");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task Restore_ForANonAdmin_IsForbiddenAndChangesNothing()
+    {
+        var alice = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
+        await alice.PostAsJsonAsync("/api/backup/restore", new Backup(
+            new[] { new User(ApiTestFactory.AliceUserId, 180) },
+            new[]
+            {
+                new WeightRecord(Guid.NewGuid(), ApiTestFactory.AliceUserId, new DateTime(2025, 1, 1), 80m, false),
+            }));
+
+        var bob = _factory.CreateClientWithKey(ApiTestFactory.BobKey);
+        var response = await bob.PostAsJsonAsync("/api/backup/restore", new Backup(
+            new[] { new User(ApiTestFactory.BobUserId, 170) },
+            Array.Empty<WeightRecord>()));
+
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        var backup = await alice.GetFromJsonAsync<Backup>("/api/backup");
+        backup!.WeightRecords!.Should().ContainSingle();
+    }
+
+    [Fact]
     public async Task Restore_WithNullBody_ReturnsBadRequest()
     {
         var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);

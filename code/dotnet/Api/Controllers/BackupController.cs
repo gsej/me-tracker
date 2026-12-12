@@ -8,6 +8,8 @@ namespace Api.Controllers;
 [ApiController]
 [Route("api/backup")]
 [ServiceFilter(typeof(ApiKeyAuthFilter))]
+// A backup is every user's data and a restore replaces it, so both are admin-only.
+[ServiceFilter(typeof(AdminFilter))]
 public class BackupController : ControllerBase
 {
     private readonly UserRepository _userRepository;

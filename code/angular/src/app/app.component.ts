@@ -17,7 +17,8 @@ import { InputPageComponent } from './components/input-page/input-page.component
 import { HistoryPageComponent } from './components/history-page/history-page.component';
 import { ChartPageComponent } from './components/chart-page/chart-page.component';
 import { AdminPageComponent } from './components/admin-page/admin-page.component';
-import { CurrentUserService } from './services/current-user.service';
+import { MePageComponent } from './components/me-page/me-page.component';
+import { CurrentUserService, UserDetails } from './services/current-user.service';
 
 @Component({
   selector: 'app-root',
@@ -27,6 +28,7 @@ import { CurrentUserService } from './services/current-user.service';
     HistoryPageComponent,
     ChartPageComponent,
     AdminPageComponent,
+    MePageComponent,
     PiComponent,
     UpdateBannerComponent,
   ],
@@ -56,7 +58,8 @@ export class AppComponent implements AfterViewInit {
 
   pageNames: string[] = ['input', 'history', 'chart'];
 
-  // Set from /api/me. Admins get a 4th page, 'admin', at the end.
+  // Set from /api/me. Admins get a 4th page, 'admin', at the end; everyone else gets 'me'.
+  currentUser: UserDetails | null = null;
   currentUserId = '';
   isAdmin = false;
 
@@ -81,24 +84,23 @@ export class AppComponent implements AfterViewInit {
 
     currentUserService.load().subscribe({
       next: (user) => {
+        this.currentUser = user;
         this.currentUserId = user.userId;
-        if (user.isAdmin) {
-          this.showAdminPage();
-        }
+        this.isAdmin = user.isAdmin;
+        this.addFourthPage(user.isAdmin ? 'admin' : 'me');
       },
       // No key yet, or the API is unreachable: just the normal pages.
       error: () => {},
     });
   }
 
-  private showAdminPage() {
-    this.isAdmin = true;
-    this.pageNames = [...this.pageNames, 'admin'];
+  private addFourthPage(name: 'admin' | 'me') {
+    this.pageNames = [...this.pageNames, name];
     this.totalPages = this.pageNames.length;
-    // A deep link to ?page=admin arrived before we knew this user is an admin.
-    if (this.route.snapshot.queryParamMap.get('page') === 'admin') {
-      this.currentPage = this.pageNames.indexOf('admin');
-      // Wait for the admin page to render before moving to it.
+    // A deep link to ?page=admin or ?page=me arrived before we knew who the user is.
+    if (this.route.snapshot.queryParamMap.get('page') === name) {
+      this.currentPage = this.pageNames.indexOf(name);
+      // Wait for the page to render before moving to it.
       setTimeout(() => {
         this.disableTransitionTemporarily();
         this.updatePagePosition();

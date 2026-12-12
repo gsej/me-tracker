@@ -23,6 +23,10 @@
         <div class="w-full flex-shrink-0 h-full">
           <app-admin-page [currentUserId]="currentUserId"></app-admin-page>
         </div>
+      } @else if (currentUser) {
+        <div class="w-full flex-shrink-0 h-full">
+          <app-me-page [user]="currentUser"></app-me-page>
+        </div>
       }
     </div>
 

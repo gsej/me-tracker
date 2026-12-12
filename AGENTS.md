@@ -79,7 +79,9 @@ The service worker is off in `ng serve`, so the banner never shows in local dev.
   answers 403 to anyone else); an admin can't remove their own admin flag. The first
   admin comes from `Admin__InitialUser`, applied at startup only while no user is an
   admin (`InitialAdmin.cs`). Backups include `isAdmin` and `withingsEnabled`; older
-  backups without them keep the current flags. The frontend shows admins a 4th page, `admin` (`components/admin-page/`).
+  backups without them keep the current flags. `GET /api/backup` and `POST /api/backup/restore`
+  are admin-only too. The frontend shows admins a 4th page, `admin` (`components/admin-page/`);
+  everyone else gets a read-only 4th page, `me` (`components/me-page/`), showing their own details.
   Users can't be created from the UI; that still needs an API key in config.
 - **Per-user isolation** is a real invariant — repositories filter by `userId`;
   one user must never read another's data. Keep it covered by tests.
