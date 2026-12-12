@@ -244,4 +244,75 @@ public class BackupApiTests : IDisposable
 
         backup!.Users!.Single().withingsEnabled.Should().BeTrue();
     }
+
+    [Fact]
+    public async Task Restore_RoundTripsManages()
+    {
+        var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
+
+        await client.PostAsJsonAsync("/api/backup/restore", new Backup(
+            new[] { new User(ApiTestFactory.AliceUserId, 180), new User(ApiTestFactory.BobUserId, 170) },
+            Array.Empty<WeightRecord>(),
+            new[] { new ManagesRecord(ApiTestFactory.AliceUserId, ApiTestFactory.BobUserId) }));
+
+        var backup = await client.GetFromJsonAsync<Backup>("/api/backup");
+
+        backup!.Manages.Should().Equal(new ManagesRecord(ApiTestFactory.AliceUserId, ApiTestFactory.BobUserId));
+    }
+
+    [Fact]
+    public async Task Restore_ReplacesManages()
+    {
+        var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
+        var users = new[] { new User(ApiTestFactory.AliceUserId, 180), new User(ApiTestFactory.BobUserId, 170) };
+        await client.PostAsJsonAsync("/api/backup/restore", new Backup(users, Array.Empty<WeightRecord>(),
+            new[] { new ManagesRecord(ApiTestFactory.AliceUserId, ApiTestFactory.BobUserId) }));
+
+        await client.PostAsJsonAsync("/api/backup/restore", new Backup(users, Array.Empty<WeightRecord>(),
+            Array.Empty<ManagesRecord>()));
+
+        var backup = await client.GetFromJsonAsync<Backup>("/api/backup");
+        backup!.Manages.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Restore_OfABackupWithoutManages_KeepsCurrentRelationships()
+    {
+        var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
+        await client.PostAsJsonAsync("/api/backup/restore", new Backup(
+            new[] { new User(ApiTestFactory.AliceUserId, 180), new User(ApiTestFactory.BobUserId, 170) },
+            Array.Empty<WeightRecord>(),
+            new[] { new ManagesRecord(ApiTestFactory.AliceUserId, ApiTestFactory.BobUserId) }));
+
+        // Raw JSON in the pre-"manages" shape: no manages property at all.
+        var json = $$"""
+            {
+              "users": [
+                { "userId": "{{ApiTestFactory.AliceUserId}}", "heightInCm": 180 },
+                { "userId": "{{ApiTestFactory.BobUserId}}", "heightInCm": 170 }
+              ],
+              "weightRecords": []
+            }
+            """;
+        var response = await client.PostAsync("/api/backup/restore",
+            new StringContent(json, System.Text.Encoding.UTF8, "application/json"));
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        var backup = await client.GetFromJsonAsync<Backup>("/api/backup");
+        backup!.Manages.Should().Equal(new ManagesRecord(ApiTestFactory.AliceUserId, ApiTestFactory.BobUserId));
+    }
+
+    [Fact]
+    public async Task Restore_DropsManagesForUsersNotInTheBackup()
+    {
+        var client = _factory.CreateClientWithKey(ApiTestFactory.AliceKey);
+
+        await client.PostAsJsonAsync("/api/backup/restore", new Backup(
+            new[] { new User(ApiTestFactory.AliceUserId, 180) },
+            Array.Empty<WeightRecord>(),
+            new[] { new ManagesRecord(ApiTestFactory.AliceUserId, ApiTestFactory.BobUserId) }));
+
+        var backup = await client.GetFromJsonAsync<Backup>("/api/backup");
+        backup!.Manages.Should().BeEmpty();
+    }
 }

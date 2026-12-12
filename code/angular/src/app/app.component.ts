@@ -8,6 +8,7 @@ import {
 } from '@angular/core';
 import { Router, ActivatedRoute } from '@angular/router';
 import { ReactiveFormsModule } from '@angular/forms';
+import { HttpErrorResponse } from '@angular/common/http';
 
 import { SettingsService } from './settings/settings.service';
 import { HealthService } from './services/health.service';
@@ -18,7 +19,9 @@ import { HistoryPageComponent } from './components/history-page/history-page.com
 import { ChartPageComponent } from './components/chart-page/chart-page.component';
 import { AdminPageComponent } from './components/admin-page/admin-page.component';
 import { MePageComponent } from './components/me-page/me-page.component';
-import { CurrentUserService, UserDetails } from './services/current-user.service';
+import { ActAsComponent } from './components/act-as/act-as.component';
+import { CurrentUserService, MeDetails } from './services/current-user.service';
+import { ActAsService } from './services/act-as.service';
 
 @Component({
   selector: 'app-root',
@@ -29,6 +32,7 @@ import { CurrentUserService, UserDetails } from './services/current-user.service
     ChartPageComponent,
     AdminPageComponent,
     MePageComponent,
+    ActAsComponent,
     PiComponent,
     UpdateBannerComponent,
   ],
@@ -59,9 +63,13 @@ export class AppComponent implements AfterViewInit {
   pageNames: string[] = ['input', 'history', 'chart'];
 
   // Set from /api/me. Admins get a 4th page, 'admin', at the end; everyone else gets 'me'.
-  currentUser: UserDetails | null = null;
+  // While acting as a managed user these describe that user (never an admin page), and
+  // realUserId is the key's own user.
+  currentUser: MeDetails | null = null;
   currentUserId = '';
   isAdmin = false;
+  realUserId = '';
+  actingAs: string | null = null;
 
   @ViewChild('pagesContainer') pagesContainer!: ElementRef;
 
@@ -71,6 +79,7 @@ export class AppComponent implements AfterViewInit {
     settingsService: SettingsService,
     healthService: HealthService,
     currentUserService: CurrentUserService,
+    private actAsService: ActAsService,
     private router: Router,
     private route: ActivatedRoute,
   ) {
@@ -86,12 +95,24 @@ export class AppComponent implements AfterViewInit {
       next: (user) => {
         this.currentUser = user;
         this.currentUserId = user.userId;
-        this.isAdmin = user.isAdmin;
-        this.addFourthPage(user.isAdmin ? 'admin' : 'me');
+        this.realUserId = user.realUserId ?? user.userId;
+        this.actingAs = user.realUserId ? user.userId : null;
+        // The API refuses admin endpoints while acting as someone, so no Users page then.
+        this.isAdmin = user.isAdmin && !this.actingAs;
+        this.addFourthPage(this.isAdmin ? 'admin' : 'me');
       },
-      // No key yet, or the API is unreachable: just the normal pages.
-      error: () => {},
+      error: (error: HttpErrorResponse) => {
+        // Acting as someone we no longer manage: go back to being ourselves.
+        if (error.status === 403 && actAsService.get()) {
+          actAsService.switchTo(null);
+        }
+        // Otherwise no key yet, or the API is unreachable: just the normal pages.
+      },
     });
+  }
+
+  stopActingAs() {
+    this.actAsService.switchTo(null);
   }
 
   private addFourthPage(name: 'admin' | 'me') {

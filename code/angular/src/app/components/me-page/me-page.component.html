@@ -11,6 +11,10 @@
           <dd class="text-gray-800">{{ user.isAdmin ? 'Yes' : 'No' }}</dd>
           <dt class="text-gray-500">Withings</dt>
           <dd class="text-gray-800">{{ user.withingsEnabled ? 'Yes' : 'No' }}</dd>
+          <dt class="text-gray-500">Manages</dt>
+          <dd class="text-gray-800">{{ user.manages.length ? user.manages.join(', ') : '—' }}</dd>
+          <dt class="text-gray-500">Managed by</dt>
+          <dd class="text-gray-800">{{ user.managedBy.length ? user.managedBy.join(', ') : '—' }}</dd>
         </dl>
       </div>
     }

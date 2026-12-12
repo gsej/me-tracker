@@ -32,4 +32,18 @@ export class AdminUsersService {
       withingsEnabled,
     });
   }
+
+  /** Makes managerId manage managedId; returns the manager. */
+  addManages(managerId: string, managedId: string): Observable<UserDetails> {
+    return this.http.put<UserDetails>(this.managesUrl(managerId, managedId), null);
+  }
+
+  /** Stops managerId managing managedId; returns the manager. */
+  removeManages(managerId: string, managedId: string): Observable<UserDetails> {
+    return this.http.delete<UserDetails>(this.managesUrl(managerId, managedId));
+  }
+
+  private managesUrl(managerId: string, managedId: string): string {
+    return `${this.baseUrl}/${encodeURIComponent(managerId)}/manages/${encodeURIComponent(managedId)}`;
+  }
 }

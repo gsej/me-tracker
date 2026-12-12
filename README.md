@@ -57,7 +57,13 @@ Compare against `git rev-parse --short HEAD` to confirm the new image is serving
 ## Admin users
 
 Admins see a 4th page, **Users**, where they can change any user's height and admin
-flag; other users see a read-only **Me** page with their own details instead. Backup
+flag, and set which users each user manages; other users see a read-only **Me** page with
+their own details (including who they manage and who manages them) instead.
+
+A user who manages others gets a people icon at the left of the footer, opposite π. It
+switches the app to a managed user: you see and change their data as they would, under an
+amber "Viewing as …" bar with a Stop button. Admin pages and backup are unavailable while
+viewing as someone else. Backup
 (`GET /api/backup`) and restore (`POST /api/backup/restore`) are admin-only. The first admin is set by `Admin__InitialUser` in `ansible/secrets/.env`, e.g.
 `Admin__InitialUser=gsej`. At startup, if no user is an admin, the API makes that user
 one (creating their user row if needed). Once any admin exists the setting does nothing,

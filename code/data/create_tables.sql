@@ -12,3 +12,9 @@ CREATE TABLE IF NOT EXISTS Weights (
     Comment TEXT,
     Important INTEGER NOT NULL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS Manages (
+    ManagerUserId TEXT NOT NULL,
+    ManagedUserId TEXT NOT NULL,
+    PRIMARY KEY (ManagerUserId, ManagedUserId)
+);

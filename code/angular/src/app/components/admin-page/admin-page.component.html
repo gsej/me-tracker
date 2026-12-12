@@ -16,6 +16,8 @@
                 · admin
               }@if (user.withingsEnabled) {
                 · Withings
+              }@if (user.manages.length) {
+                · manages {{ user.manages.length }}
               }
             </span>
           </button>
@@ -59,6 +61,58 @@
         >
           {{ busy ? 'Saving…' : 'Save' }}
         </button>
+
+        <!-- Changes here save straight away, not via Save. -->
+        <div class="mt-6 border-t border-gray-200 pt-4">
+          <div class="mb-2 text-sm font-medium text-gray-700">Manages</div>
+          @if (selected.manages.length) {
+            <ul class="mb-3 flex flex-wrap gap-2">
+              @for (managed of selected.manages; track managed) {
+                <li class="flex items-center gap-1 rounded-full bg-gray-100 pl-3 pr-1 py-0.5 text-sm">
+                  {{ managed }}
+                  <button
+                    type="button"
+                    class="flex h-6 w-6 items-center justify-center rounded-full text-gray-400 hover:text-gray-700"
+                    [attr.aria-label]="'Stop managing ' + managed"
+                    [disabled]="busy"
+                    (click)="removeManages(managed)"
+                  >
+                    &times;
+                  </button>
+                </li>
+              }
+            </ul>
+          } @else {
+            <div class="mb-3 text-sm text-gray-400">Nobody</div>
+          }
+          @if (manageCandidates.length) {
+            <div class="flex gap-2">
+              <select
+                name="managedToAdd"
+                [(ngModel)]="managedToAdd"
+                aria-label="User to manage"
+                class="flex-1 px-2 py-1 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">Choose a user…</option>
+                @for (candidate of manageCandidates; track candidate.userId) {
+                  <option [value]="candidate.userId">{{ candidate.userId }}</option>
+                }
+              </select>
+              <button
+                type="button"
+                [disabled]="busy || !managedToAdd"
+                (click)="addManages()"
+                class="px-3 py-1 rounded-md bg-blue-500 text-white text-sm hover:bg-blue-600 disabled:opacity-50"
+              >
+                Add
+              </button>
+            </div>
+          }
+          <div class="mt-3 text-sm text-gray-500">
+            Managed by:
+            <span class="text-gray-800">{{ selected.managedBy.length ? selected.managedBy.join(', ') : '—' }}</span>
+          </div>
+        </div>
       </form>
     }
 
