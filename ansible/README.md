@@ -11,10 +11,10 @@ ansible/
 ├── ansible.cfg              # connects as root; no default inventory (pass -i)
 ├── m900-inventory.ini       # M900 container (.221)
 ├── requirements.yml        # community.docker collection
-├── secrets/                # control-machine secrets (gitignored) + sample templates
+├── secrets/                # deploy_key.pub (the private key is in KeePassXC)
 ├── site.yml                # top-level playbook → runs the metracker role
 └── roles/metracker/
-    ├── defaults/main.yml   # repo URL, paths, .env secret source
+    ├── defaults/main.yml   # repo URL, paths, non-secret .env settings
     └── tasks/
         └── main.yml        # install Docker, clone, deliver .env, build + up
 ```
@@ -44,7 +44,8 @@ The playbook:
 1. installs Docker,
 2. clones the public `me-tracker` repo to `/opt/me-tracker` (it builds from the
    box's clone, so push to `origin/master` first),
-3. copies `.env` from `secrets/.env` to `/opt/me-tracker-data/.env` (the DB is
+3. writes `/opt/me-tracker-data/.env` with the secrets (from KeePassXC, via
+   `../deploy.sh`) and the non-secret settings from `defaults/main.yml` (the DB is
    **not** copied — the app creates an empty one; restore real data via the API
    out-of-band),
 4. builds and starts the API and the frontend, then waits for `/api/healthz`
@@ -70,18 +71,8 @@ deploy it's empty — restore a recent backup via the API restore endpoint.
 
 ## Secrets
 
-Deploy secrets live in `ansible/secrets/` on the control machine. The real files
-are **gitignored** (never committed to this public repo); the sample templates
-and the **public** key are tracked. Restore/copy each from your password manager:
-
-- `env.sample` → `secrets/.env` — API keys (`ApiKeys=...`), delivered to the box
-  as `/opt/me-tracker-data/.env`.
-- `secrets/deploy_key` (+ committed `secrets/deploy_key.pub`) — the SSH deploy
-  key. Terraform injects the public key into the container; Ansible connects with
-  the private key. Restore the private key from your password manager and
-  `chmod 600` it.
-
-The `.env` source path is `metracker_env_src` in `defaults/main.yml`; the key is
-referenced by `<env>-inventory.ini` (public) and `infra/*-terraform.tfvars`
-(public). The playbook checks `.env` exists up front and fails with a clear
-message if it's missing.
+The API keys, the Withings client ID and secret, and the SSH deploy key come from
+KeePassXC; see [Secrets](../README.md#secrets) in the top-level README. Run the
+playbook through `../deploy.sh`, which reads them and passes them in as environment
+variables; the playbook stops with a clear message if any is missing. The `.env` task
+uses `no_log`, so the values never appear in the output.

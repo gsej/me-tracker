@@ -177,8 +177,6 @@ switched off per user and others can be added alongside it:
 - The service worker must not handle `/api/*` navigations, or the OAuth callback is
   answered with the cached app shell and never reaches the API. `ngsw-config.json`'s
   `navigationUrls` excludes `/api/**` and `/swagger`; keep that if you edit it.
-- `withings/fetch-today.sh` is an earlier experiment against the Withings web dashboard's
-  unofficial API. It isn't used by the app.
 
 ## Claude Code memories
 

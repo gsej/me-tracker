@@ -64,12 +64,45 @@ A user who manages others gets a people icon at the left of the footer, opposite
 switches the app to a managed user: you see and change their data as they would, under an
 amber "Viewing as …" bar with a Stop button. Admin pages and backup are unavailable while
 viewing as someone else. Backup
-(`GET /api/backup`) and restore (`POST /api/backup/restore`) are admin-only. The first admin is set by `Admin__InitialUser` in `ansible/secrets/.env`, e.g.
-`Admin__InitialUser=gsej`. At startup, if no user is an admin, the API makes that user
+(`GET /api/backup`) and restore (`POST /api/backup/restore`) are admin-only. The first admin is set by `Admin__InitialUser`, which the deploy writes to the box's
+`.env` from `metracker_initial_user` in `ansible/roles/metracker/defaults/main.yml` (`gsej`). At startup, if no user is an admin, the API makes that user
 one (creating their user row if needed). Once any admin exists the setting does nothing,
 so it only matters for a new database, or one where every admin has been removed (a
 restart then restores it). In local development `appsettings.Development.json` makes
 `ApiUser` the initial admin.
+
+## Secrets
+
+No secrets are stored in this repo or as files on the control machine. The deploy
+scripts read them from **KeePassXC** through Secret Service (`secret-tool`), and the SSH
+deploy key comes from KeePassXC's SSH agent. KeePassXC must be unlocked to deploy. Setting
+KeePassXC up is covered in the `osinstall` repo: `linux/arch/common/keepassxc.md`.
+
+| KeePassXC entry (`homelab` group) | What | Used by |
+|---|---|---|
+| `me-tracker.apikeys` | API keys as JSON, one object per user, e.g. `[{"UserId":"gsej","Key":"…"}, …]`. Each user's key must be unique or the API won't start. | `deploy.sh` → `/opt/me-tracker-data/.env` on the box |
+| `me-tracker.withings.client-id` | Withings app client ID (developer.withings.com) | `deploy.sh` → `.env` |
+| `me-tracker.withings.client-secret` | Withings app client secret | `deploy.sh` → `.env` |
+| `me-tracker.deploy-key` | SSH deploy private key, as an attachment loaded into the agent. The public half is committed as `ansible/secrets/deploy_key.pub`. | Ansible (SSH); Terraform injects the public key |
+| `proxmox-m900.root.password` | Proxmox `root@pam` password | `infra/plan-m900.sh`, `infra/apply-m900.sh` |
+
+The non-secret settings in the box's `.env` (initial admin, Withings URLs) are role
+defaults in `ansible/roles/metracker/defaults/main.yml`.
+
+To add a Secret Service entry on a new machine (it prompts for the value, input hidden):
+
+```bash
+secret-tool store --label=me-tracker.apikeys Title me-tracker.apikeys
+secret-tool store --label=me-tracker.withings.client-id Title me-tracker.withings.client-id
+secret-tool store --label=me-tracker.withings.client-secret Title me-tracker.withings.client-secret
+secret-tool store --label=proxmox-m900.root.password Title proxmox-m900.root.password
+```
+
+Check one is there without printing it:
+`secret-tool lookup Title me-tracker.apikeys >/dev/null && echo found`.
+
+The deploy key is added in the KeePassXC UI: attach the private key to the entry, then on
+its **SSH Agent** tab select that attachment. Check with `ssh-add -l` (`me-tracker-lxc`).
 
 ## Withings integration (optional)
 
@@ -81,9 +114,10 @@ their own Withings account. It is off unless configured.
    [developer.withings.com](https://developer.withings.com) with the callback URL
    `https://me-tracker.gsej.co.uk/api/withings/callback`. The free plan normally needs a
    Withings+ subscription per user; me-tracker has an exemption from Withings.
-2. Add the app's details to `ansible/secrets/.env` (see `ansible/secrets/env.sample`):
-   `Withings__ClientId`, `Withings__ClientSecret`, `Withings__RedirectUri` and
-   `Withings__AppUrl`. Then deploy.
+2. Add the app's client ID and secret to KeePassXC as `me-tracker.withings.client-id`
+   and `me-tracker.withings.client-secret` (see [Secrets](#secrets)). The redirect URL
+   and app URL are `metracker_withings_redirect_uri` and `metracker_withings_app_url` in
+   `ansible/roles/metracker/defaults/main.yml`. Then deploy.
 3. An admin ticks **Withings** for each user who should have it, on the Users page.
 4. Each user opens the app and taps "Connect Withings" on the entry page, then allows
    access on the Withings site. They return to the app connected.
