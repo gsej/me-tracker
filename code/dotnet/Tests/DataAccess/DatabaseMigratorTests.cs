@@ -25,7 +25,8 @@ public class DatabaseMigratorTests : IDisposable
         Strings("SELECT name FROM sqlite_master WHERE type = 'table'").Should()
             .Contain(["Users", "Manages", "Weights", "WithingsTokens", "SchemaVersions"]);
         AppliedScripts().Select(Path.GetFileNameWithoutExtension).Should().Equal(
-            "Api.Migrations.0001_InitialSchema");
+            "Api.Migrations.0001_InitialSchema",
+            "Api.Migrations.0002_AddUserOidcSubject");
     }
 
     [Fact]
@@ -66,7 +67,7 @@ public class DatabaseMigratorTests : IDisposable
 
         DatabaseMigrator.Migrate(ConnectionString);
 
-        AppliedScripts().Should().ContainSingle();
+        AppliedScripts().Should().HaveCount(2);
         var users = new UserRepository(ConnectionString);
         (await users.GetAllAsync()).Should().BeEquivalentTo(
             [new UserEntity("alice", 172, true, true), new UserEntity("bob", 180)]);

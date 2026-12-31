@@ -6,12 +6,14 @@ public class UserEntity
     {
     }
 
-    public UserEntity(string userId, int heightInCm, bool isAdmin = false, bool withingsEnabled = false)
+    public UserEntity(string userId, int heightInCm, bool isAdmin = false, bool withingsEnabled = false,
+        string? oidcSubject = null)
     {
         UserId = userId;
         HeightInCm = heightInCm;
         IsAdmin = isAdmin;
         WithingsEnabled = withingsEnabled;
+        OidcSubject = oidcSubject;
     }
 
     public string UserId { get; init; } = null!;
@@ -23,4 +25,7 @@ public class UserEntity
 
     /// <summary>Whether the user may use the Withings integration (set by an admin).</summary>
     public bool WithingsEnabled { get; set; }
+
+    /// <summary>Their permanent ID in Keycloak; null until they first sign in there.</summary>
+    public string? OidcSubject { get; init; }
 }

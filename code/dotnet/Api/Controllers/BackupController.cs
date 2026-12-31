@@ -25,7 +25,7 @@ public class BackupController : ControllerBase
     public async Task<Backup> GetBackup()
     {
         var users = (await _userRepository.GetAllAsync())
-            .Select(entity => new User(entity.UserId, entity.HeightInCm, entity.IsAdmin, entity.WithingsEnabled));
+            .Select(entity => new User(entity.UserId, entity.HeightInCm, entity.IsAdmin, entity.WithingsEnabled, entity.OidcSubject));
 
         var weightRecords = (await _weightRepository.GetAllAsync())
             .Select(entity => new WeightRecord(
@@ -55,6 +55,8 @@ public class BackupController : ControllerBase
         // Backups from before a flag existed don't have it; those users keep their current value.
         var currentUsers = (await _userRepository.GetAllAsync())
             .ToDictionary(entity => entity.UserId);
+        // The same goes for the link to their Keycloak user, unless the backup gives that to someone else.
+        var backupSubjects = backup.Users.Select(user => user.oidcSubject).ToHashSet();
         // Likewise, a backup from before "manages" existed keeps the current relationships.
         var manages = backup.Manages ?? await _userRepository.GetManagesAsync();
 
@@ -74,7 +76,10 @@ public class BackupController : ControllerBase
             var current = currentUsers.GetValueOrDefault(user.UserId);
             var isAdmin = user.isAdmin ?? current?.IsAdmin ?? false;
             var withingsEnabled = user.withingsEnabled ?? current?.WithingsEnabled ?? false;
-            await _userRepository.AddAsync(new UserEntity(user.UserId, user.heightInCm, isAdmin, withingsEnabled));
+            var subject = user.oidcSubject
+                          ?? (backupSubjects.Contains(current?.OidcSubject) ? null : current?.OidcSubject);
+            await _userRepository.AddAsync(
+                new UserEntity(user.UserId, user.heightInCm, isAdmin, withingsEnabled, subject));
         }
         // Only relationships between users in the restored set; a self-relationship is meaningless.
         var restoredUserIds = backup.Users.Select(user => user.UserId).ToHashSet();

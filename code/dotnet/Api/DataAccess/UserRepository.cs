@@ -13,7 +13,8 @@ namespace Api.DataAccess
         }
 
         private static UserEntity ReadUserEntity(SqliteDataReader reader) =>
-            new(reader.GetString(0), reader.GetInt32(1), reader.GetInt64(2) != 0, reader.GetInt64(3) != 0);
+            new(reader.GetString(0), reader.GetInt32(1), reader.GetInt64(2) != 0, reader.GetInt64(3) != 0,
+                reader.IsDBNull(4) ? null : reader.GetString(4));
 
         /// <summary>
         /// Gets all user entries.
@@ -23,7 +24,7 @@ namespace Api.DataAccess
             using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
             var command = connection.CreateCommand();
-            command.CommandText = "SELECT UserId, HeightInCm, IsAdmin, WithingsEnabled FROM Users ORDER BY UserId";
+            command.CommandText = "SELECT UserId, HeightInCm, IsAdmin, WithingsEnabled, OidcSubject FROM Users ORDER BY UserId";
 
             var results = new List<UserEntity>();
             using var reader = await command.ExecuteReaderAsync();
@@ -39,7 +40,7 @@ namespace Api.DataAccess
             using var connection = new SqliteConnection(_connectionString);
             await connection.OpenAsync();
             var command = connection.CreateCommand();
-            command.CommandText = "SELECT UserId, HeightInCm, IsAdmin, WithingsEnabled FROM Users WHERE UserId = $userId";
+            command.CommandText = "SELECT UserId, HeightInCm, IsAdmin, WithingsEnabled, OidcSubject FROM Users WHERE UserId = $userId";
             command.Parameters.AddWithValue("$userId", userId);
 
             using var reader = await command.ExecuteReaderAsync();
@@ -48,6 +49,45 @@ namespace Api.DataAccess
                 return ReadUserEntity(reader);
             }
             return null;
+        }
+
+        /// <summary>The user linked to this Keycloak user, or null.</summary>
+        public async Task<UserEntity?> GetByOidcSubjectAsync(string subject)
+        {
+            using var connection = new SqliteConnection(_connectionString);
+            await connection.OpenAsync();
+            var command = connection.CreateCommand();
+            command.CommandText = "SELECT UserId, HeightInCm, IsAdmin, WithingsEnabled, OidcSubject FROM Users WHERE OidcSubject = $subject";
+            command.Parameters.AddWithValue("$subject", subject);
+
+            using var reader = await command.ExecuteReaderAsync();
+            return await reader.ReadAsync() ? ReadUserEntity(reader) : null;
+        }
+
+        /// <summary>
+        /// Finds the user for someone who has just signed in through Keycloak, and returns their
+        /// UserId. A Keycloak user already linked keeps their user, whatever their username is now.
+        /// Otherwise links them to the user named <paramref name="username"/>, creating it (with
+        /// <paramref name="defaultHeightInCm"/>) if there is none. Returns null if that user is linked to a different Keycloak user.
+        /// </summary>
+        public async Task<string?> LinkOidcSubjectAsync(string subject, string username, int defaultHeightInCm)
+        {
+            if (await GetByOidcSubjectAsync(subject) is { } linked)
+                return linked.UserId;
+
+            using var connection = new SqliteConnection(_connectionString);
+            await connection.OpenAsync();
+            var command = connection.CreateCommand();
+            // One statement, so two first sign-ins at once can't both link the same user.
+            command.CommandText = """
+                INSERT INTO Users (UserId, HeightInCm, OidcSubject) VALUES ($userId, $heightInCm, $subject)
+                ON CONFLICT (UserId) DO UPDATE SET OidcSubject = excluded.OidcSubject
+                WHERE OidcSubject IS NULL OR OidcSubject = excluded.OidcSubject
+                """;
+            command.Parameters.AddWithValue("$userId", username);
+            command.Parameters.AddWithValue("$heightInCm", defaultHeightInCm);
+            command.Parameters.AddWithValue("$subject", subject);
+            return await command.ExecuteNonQueryAsync() == 1 ? username : null;
         }
 
         /// <summary>
@@ -72,13 +112,14 @@ namespace Api.DataAccess
             await connection.OpenAsync();
             var command = connection.CreateCommand();
             command.CommandText = """
-                INSERT INTO Users (UserId, HeightInCm, IsAdmin, WithingsEnabled)
-                VALUES ($userId, $heightInCm, $isAdmin, $withingsEnabled)
+                INSERT INTO Users (UserId, HeightInCm, IsAdmin, WithingsEnabled, OidcSubject)
+                VALUES ($userId, $heightInCm, $isAdmin, $withingsEnabled, $oidcSubject)
                 """;
             command.Parameters.AddWithValue("$userId", entity.UserId);
             command.Parameters.AddWithValue("$heightInCm", entity.HeightInCm);
             command.Parameters.AddWithValue("$isAdmin", entity.IsAdmin ? 1 : 0);
             command.Parameters.AddWithValue("$withingsEnabled", entity.WithingsEnabled ? 1 : 0);
+            command.Parameters.AddWithValue("$oidcSubject", (object?)entity.OidcSubject ?? DBNull.Value);
             await command.ExecuteNonQueryAsync();
         }
 

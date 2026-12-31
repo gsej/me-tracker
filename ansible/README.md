@@ -71,7 +71,7 @@ deploy it's empty — restore a recent backup via the API restore endpoint.
 
 ## Secrets
 
-The API keys, the Withings client ID and secret, and the SSH deploy key come from
+The API keys, the Withings client ID and secret, the OIDC client secret and the SSH deploy key come from
 KeePassXC; see [Secrets](../README.md#secrets) in the top-level README. Run the
 playbook through `../deploy.sh`, which reads them and passes them in as environment
 variables; the playbook stops with a clear message if any is missing. The `.env` task

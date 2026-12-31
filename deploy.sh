@@ -9,8 +9,8 @@
 # Prerequisites:
 # - The code must already be pushed to origin/master — the box builds from its
 #   own clone, not this checkout.
-# - KeePassXC unlocked: the API keys and Withings credentials come from its
-#   Secret Service, and the SSH deploy key from its SSH agent. See "Secrets" in
+# - KeePassXC unlocked: the API keys, Withings credentials and OIDC client secret
+#   come from its Secret Service, and the SSH deploy key from its SSH agent. See "Secrets" in
 #   README.md.
 set -euo pipefail
 
@@ -28,7 +28,11 @@ if ! METRACKER_WITHINGS_CLIENT_SECRET="$(secret-tool lookup Title me-tracker.wit
   echo "Couldn't read me-tracker.withings.client-secret from KeePassXC: $KEEPASS_HINT" >&2
   exit 1
 fi
-export METRACKER_API_KEYS METRACKER_WITHINGS_CLIENT_ID METRACKER_WITHINGS_CLIENT_SECRET
+if ! METRACKER_OIDC_CLIENT_SECRET="$(secret-tool lookup Title me-tracker.oidc.client-secret)" || [[ -z "$METRACKER_OIDC_CLIENT_SECRET" ]]; then
+  echo "Couldn't read me-tracker.oidc.client-secret from KeePassXC: $KEEPASS_HINT" >&2
+  exit 1
+fi
+export METRACKER_API_KEYS METRACKER_WITHINGS_CLIENT_ID METRACKER_WITHINGS_CLIENT_SECRET METRACKER_OIDC_CLIENT_SECRET
 
 cd "$(dirname "$0")/ansible"
 ansible-playbook -i m900-inventory.ini site.yml

@@ -6,8 +6,8 @@ import { AdminUsersService } from './admin-users.service';
 
 /**
  * The admin page (only shown to admins): every user, and a form to change the selected
- * user's height, admin flag and Withings access. Users can't be created here; they appear once they have
- * used the app with their API key.
+ * user's height, admin flag and Withings access. Users can't be created here; they appear once
+ * they have signed in, or used an API key.
  */
 @Component({
   selector: 'app-admin-page',

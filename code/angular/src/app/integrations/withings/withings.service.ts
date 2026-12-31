@@ -15,7 +15,7 @@ export interface WithingsReading {
 export type WithingsState = 'hidden' | 'disconnected' | 'connected';
 const STATES: readonly WithingsState[] = ['hidden', 'disconnected', 'connected'];
 
-/** The localStorage key for the last known WithingsState. ApiKeyService clears it. */
+/** The localStorage key for the last known WithingsState. AuthService and ActAsService clear it. */
 export const WITHINGS_STATE_KEY = 'withings_state';
 
 /**

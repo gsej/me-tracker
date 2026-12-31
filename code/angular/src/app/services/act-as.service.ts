@@ -2,8 +2,8 @@ import { Injectable } from '@angular/core';
 import { WITHINGS_STATE_KEY } from '../integrations/withings/withings.service';
 
 /**
- * Who the app is acting as: a user the API key's user manages, kept in localStorage and sent
- * to the API as X-Act-As (see apiKeyInterceptor). Null means the key's own user. Switching
+ * Who the app is acting as: a user the caller manages, kept in localStorage and sent
+ * to the API as X-Act-As (see apiInterceptor). Null means the caller themselves. Switching
  * reloads the page so every page loads the new user's data from scratch.
  */
 @Injectable({ providedIn: 'root' })

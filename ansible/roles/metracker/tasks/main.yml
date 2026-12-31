@@ -13,6 +13,7 @@
     - METRACKER_API_KEYS
     - METRACKER_WITHINGS_CLIENT_ID
     - METRACKER_WITHINGS_CLIENT_SECRET
+    - METRACKER_OIDC_CLIENT_SECRET
 
 # --- Docker install (official apt repo) -------------------------------------
 
@@ -92,12 +93,13 @@
     state: directory
     mode: "0755"
 
-- name: Deliver the API keys and Withings settings (.env)
+- name: Deliver the API keys, Withings settings and OIDC client secret (.env)
   ansible.builtin.copy:
     content: |
       ApiKeys={{ lookup('env', 'METRACKER_API_KEYS') }}
       Withings__ClientId={{ lookup('env', 'METRACKER_WITHINGS_CLIENT_ID') }}
       Withings__ClientSecret={{ lookup('env', 'METRACKER_WITHINGS_CLIENT_SECRET') }}
+      Oidc__ClientSecret={{ lookup('env', 'METRACKER_OIDC_CLIENT_SECRET') }}
       Withings__RedirectUri={{ metracker_withings_redirect_uri }}
       Withings__AppUrl={{ metracker_withings_app_url }}
       Admin__InitialUser={{ metracker_initial_user }}

@@ -53,7 +53,7 @@ This file contains general instructions for GitHub Copilot when interacting with
 
 ### Security
 
-- Use API key authentication for backend requests
+- Users sign in through Keycloak (session cookie); API keys are for scripts and local development only
 - Store sensitive information securely
 - Validate all user inputs
 

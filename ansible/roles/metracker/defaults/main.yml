@@ -18,6 +18,6 @@ metracker_initial_user: gsej
 metracker_withings_redirect_uri: https://me-tracker.gsej.co.uk/api/withings/callback
 metracker_withings_app_url: https://me-tracker.gsej.co.uk/
 
-# The secrets (API keys, Withings client ID and secret) come from KeePassXC:
+# The secrets (API keys, Withings client ID and secret, OIDC client secret) come from KeePassXC:
 # deploy.sh reads them and passes them in as environment variables. The DB is
 # NOT copied — the app creates an empty one, real data is restored out-of-band.
