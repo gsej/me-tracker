@@ -10,59 +10,6 @@ namespace Api.DataAccess
         public UserRepository(string connectionString)
         {
             _connectionString = connectionString;
-            EnsureTablesExist();
-        }
-
-        private void EnsureTablesExist()
-        {
-            using var connection = new SqliteConnection(_connectionString);
-            connection.Open();
-            var command = connection.CreateCommand();
-            command.CommandText = """
-                CREATE TABLE IF NOT EXISTS Users (
-                    UserId TEXT NOT NULL PRIMARY KEY,
-                    HeightInCm INTEGER NOT NULL
-                )
-                """;
-            command.ExecuteNonQuery();
-
-            AddColumnIfMissing(connection, "IsAdmin", "INTEGER NOT NULL DEFAULT 0");
-            AddColumnIfMissing(connection, "WithingsEnabled", "INTEGER NOT NULL DEFAULT 0");
-
-            // One row per "manager manages managed" pair, set by an admin.
-            var manages = connection.CreateCommand();
-            manages.CommandText = """
-                CREATE TABLE IF NOT EXISTS Manages (
-                    ManagerUserId TEXT NOT NULL,
-                    ManagedUserId TEXT NOT NULL,
-                    PRIMARY KEY (ManagerUserId, ManagedUserId)
-                )
-                """;
-            manages.ExecuteNonQuery();
-        }
-
-        /// <summary>
-        /// Adds a column to the Users table if it isn't already present, so an existing
-        /// database picks up new columns (see WeightRepository's equivalent).
-        /// </summary>
-        private static void AddColumnIfMissing(SqliteConnection connection, string columnName, string columnType)
-        {
-            var pragma = connection.CreateCommand();
-            pragma.CommandText = "PRAGMA table_info(Users)";
-            using (var reader = pragma.ExecuteReader())
-            {
-                while (reader.Read())
-                {
-                    if (string.Equals(reader.GetString(1), columnName, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return;
-                    }
-                }
-            }
-
-            var alter = connection.CreateCommand();
-            alter.CommandText = $"ALTER TABLE Users ADD COLUMN {columnName} {columnType}";
-            alter.ExecuteNonQuery();
         }
 
         private static UserEntity ReadUserEntity(SqliteDataReader reader) =>

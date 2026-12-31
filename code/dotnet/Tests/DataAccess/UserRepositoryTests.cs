@@ -1,7 +1,6 @@
 using Api.Controllers.Models;
 using Api.DataAccess;
 using AwesomeAssertions;
-using Microsoft.Data.Sqlite;
 
 namespace Tests.DataAccess;
 
@@ -13,6 +12,7 @@ public class UserRepositoryTests : IDisposable
 
     public UserRepositoryTests()
     {
+        DatabaseMigrator.Migrate($"Data Source={_dbPath}");
         _repository = new UserRepository($"Data Source={_dbPath}");
     }
 
@@ -69,38 +69,6 @@ public class UserRepositoryTests : IDisposable
         var loaded = await _repository.GetByIdAsync("alice");
         loaded!.IsAdmin.Should().BeFalse();
         loaded.WithingsEnabled.Should().BeFalse();
-    }
-
-    [Fact]
-    public async Task Constructor_AddsIsAdminToADatabaseFromBeforeAdmins()
-    {
-        var oldDbPath = Path.Combine(Path.GetTempPath(), $"user-repo-old-{Guid.NewGuid():N}.db");
-        try
-        {
-            using (var connection = new SqliteConnection($"Data Source={oldDbPath}"))
-            {
-                connection.Open();
-                var command = connection.CreateCommand();
-                command.CommandText = """
-                    CREATE TABLE Users (UserId TEXT NOT NULL PRIMARY KEY, HeightInCm INTEGER NOT NULL);
-                    INSERT INTO Users (UserId, HeightInCm) VALUES ('alice', 172);
-                    """;
-                command.ExecuteNonQuery();
-            }
-            SqliteConnection.ClearAllPools();
-
-            var repository = new UserRepository($"Data Source={oldDbPath}");
-
-            var loaded = await repository.GetByIdAsync("alice");
-            loaded!.HeightInCm.Should().Be(172);
-            loaded.IsAdmin.Should().BeFalse();
-            loaded.WithingsEnabled.Should().BeFalse();
-        }
-        finally
-        {
-            SqliteConnection.ClearAllPools();
-            if (File.Exists(oldDbPath)) File.Delete(oldDbPath);
-        }
     }
 
     [Fact]

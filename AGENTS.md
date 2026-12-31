@@ -19,7 +19,7 @@ template-ness.
 - `code/angular/` — Angular PWA frontend.
 - `code/tests/rest/` — `.http` files for hitting the API by hand.
 - `code/tests/jest/` — Jest setup (frontend).
-- `code/data/create_tables.sql` — reference schema (tables are also auto-created by the repositories).
+- `code/dotnet/Api/Migrations/` — the database schema, as numbered SQL scripts.
 
 ## Toolchain (current)
 
@@ -128,10 +128,16 @@ The service worker is off in `ng serve`, so the banner never shows in local dev.
   Bone with their 1/2/4/12-week changes, plus `*Percent` rows: kg ÷ that day's average
   weight, with changes in percentage points. A change is `null` when there's no value
   that far back. With no weights it returns 204. The same scale fudge as `/api/report` applies.
-- **Schema changes use a guarded `ALTER TABLE`, not a migration framework** —
-  `WeightRepository.EnsureTablesExist` adds any missing column idempotently
-  (checking `PRAGMA table_info` first), so a deployed database picks up new columns
-  on next start. This is how `Comment` and `Important` were added; follow the same pattern.
+- **Schema changes are DbUp migrations** — numbered SQL scripts in `Api/Migrations/`
+  (`0002_AddSomething.sql`, …), embedded in the assembly and run in filename order on
+  startup by `DataAccess.DatabaseMigrator` (also in the integration and repository
+  tests). Applied scripts are recorded in the `SchemaVersions` table. **Never edit a
+  script once it has been deployed** — add a new one. Startup fails if a script fails,
+  so a bad migration fails the deploy's health check. SQLite's `ALTER TABLE` can only
+  add, rename and drop columns; changing a column's type or constraints needs a table
+  rebuild (create new table, copy rows, drop old, rename). `0001_InitialSchema.sql` is
+  the pre-DbUp baseline (`IF NOT EXISTS`, so a no-op on databases created before DbUp;
+  it fails on one that lacks the later columns, and says how to fix it).
 - **Dates are stored/returned as UTC** regardless of server timezone (there's a
   regression test guarding this) — preserve that when touching the data layer.
 - SQLite persistence stores dates as ISO `"O"` and decimals with `InvariantCulture`.

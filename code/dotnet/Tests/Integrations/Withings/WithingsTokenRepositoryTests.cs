@@ -1,3 +1,4 @@
+using Api.DataAccess;
 using Api.Integrations.Withings;
 using AwesomeAssertions;
 
@@ -14,6 +15,7 @@ public class WithingsTokenRepositoryTests : IDisposable
 
     public WithingsTokenRepositoryTests()
     {
+        DatabaseMigrator.Migrate($"Data Source={_dbPath}");
         _repository = new WithingsTokenRepository($"Data Source={_dbPath}");
     }
 

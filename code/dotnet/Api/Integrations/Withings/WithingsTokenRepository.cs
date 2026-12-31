@@ -4,9 +4,8 @@ using Microsoft.Data.Sqlite;
 namespace Api.Integrations.Withings;
 
 /// <summary>
-/// Stores each me-tracker user's Withings tokens, one row per user. Owns its own table, so the
-/// integration needs no changes to the rest of the schema. Not part of backup/restore: after a
-/// restore to a fresh database, users simply connect again.
+/// Stores each me-tracker user's Withings tokens, one row per user, in a table of its own. Not
+/// part of backup/restore: after a restore to a fresh database, users simply connect again.
 /// </summary>
 public class WithingsTokenRepository
 {
@@ -15,24 +14,6 @@ public class WithingsTokenRepository
     public WithingsTokenRepository(string connectionString)
     {
         _connectionString = connectionString;
-        EnsureTableExists();
-    }
-
-    private void EnsureTableExists()
-    {
-        using var connection = new SqliteConnection(_connectionString);
-        connection.Open();
-        var command = connection.CreateCommand();
-        command.CommandText = """
-            CREATE TABLE IF NOT EXISTS WithingsTokens (
-                UserId TEXT NOT NULL PRIMARY KEY,
-                WithingsUserId TEXT NOT NULL,
-                AccessToken TEXT NOT NULL,
-                RefreshToken TEXT NOT NULL,
-                ExpiresAt TEXT NOT NULL
-            )
-            """;
-        command.ExecuteNonQuery();
     }
 
     public async Task<WithingsTokens?> GetAsync(string userId)

@@ -11,55 +11,6 @@ namespace Api.DataAccess
         public WeightRepository(string connectionString)
         {
             _connectionString = connectionString;
-            EnsureTablesExist();
-        }
-    
-        private void EnsureTablesExist()
-        {
-            using var connection = new SqliteConnection(_connectionString);
-            connection.Open();
-            var command = connection.CreateCommand();
-            command.CommandText = """
-                CREATE TABLE IF NOT EXISTS Weights (
-                    WeightId TEXT NOT NULL PRIMARY KEY,
-                    UserId TEXT NOT NULL,
-                    Date TEXT NOT NULL,
-                    Weight TEXT NOT NULL,
-                    Deleted INTEGER NOT NULL DEFAULT 0
-                )
-                """;
-            command.ExecuteNonQuery();
-
-            AddColumnIfMissing(connection, "Comment", "TEXT");
-            AddColumnIfMissing(connection, "Important", "INTEGER NOT NULL DEFAULT 0");
-            AddColumnIfMissing(connection, "FatKg", "TEXT");
-            AddColumnIfMissing(connection, "BoneKg", "TEXT");
-        }
-
-        /// <summary>
-        /// Adds a column to the Weights table if it isn't already present. SQLite's
-        /// CREATE TABLE IF NOT EXISTS never alters an existing table, so this keeps a
-        /// previously-deployed database in step with the schema without a migration
-        /// framework (there are only two environments: local dev and one prod instance).
-        /// </summary>
-        private static void AddColumnIfMissing(SqliteConnection connection, string columnName, string columnType)
-        {
-            var pragma = connection.CreateCommand();
-            pragma.CommandText = "PRAGMA table_info(Weights)";
-            using (var reader = pragma.ExecuteReader())
-            {
-                while (reader.Read())
-                {
-                    if (string.Equals(reader.GetString(1), columnName, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return;
-                    }
-                }
-            }
-
-            var alter = connection.CreateCommand();
-            alter.CommandText = $"ALTER TABLE Weights ADD COLUMN {columnName} {columnType}";
-            alter.ExecuteNonQuery();
         }
 
         /// <summary>

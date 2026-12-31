@@ -2,7 +2,6 @@ using Api.Controllers.Models;
 using Api.DataAccess;
 using AwesomeAssertions;
 using AwesomeAssertions.Execution;
-using Microsoft.Data.Sqlite;
 
 namespace Tests.DataAccess;
 
@@ -14,6 +13,7 @@ public class WeightRepositoryTests : IDisposable
 
     public WeightRepositoryTests()
     {
+        DatabaseMigrator.Migrate($"Data Source={_dbPath}");
         _repository = new WeightRepository($"Data Source={_dbPath}");
     }
 
@@ -261,60 +261,5 @@ public class WeightRepositoryTests : IDisposable
         var loaded = (await _repository.GetByIdAsync(id, "alice"))!;
         loaded.FatKg.Should().Be(20m);
         loaded.BoneKg.Should().Be(3.2m);
-    }
-
-    [Fact]
-    public async Task Constructor_AddsCommentColumnToAPreExistingTableWithoutIt()
-    {
-        // Simulate a database deployed before the Comment column existed: create the
-        // old-shape Weights table by hand, then construct the repository against it.
-        // The guarded ALTER TABLE must add the column so reads/writes still work.
-        var legacyDbPath = Path.Combine(Path.GetTempPath(), $"weight-repo-legacy-{Guid.NewGuid():N}.db");
-        try
-        {
-            using (var connection = new SqliteConnection($"Data Source={legacyDbPath}"))
-            {
-                connection.Open();
-                var create = connection.CreateCommand();
-                create.CommandText = """
-                    CREATE TABLE Weights (
-                        WeightId TEXT NOT NULL PRIMARY KEY,
-                        UserId TEXT NOT NULL,
-                        Date TEXT NOT NULL,
-                        Weight TEXT NOT NULL,
-                        Deleted INTEGER NOT NULL DEFAULT 0
-                    )
-                    """;
-                create.ExecuteNonQuery();
-            }
-
-            var repository = new WeightRepository($"Data Source={legacyDbPath}");
-            // A second construction must be a no-op (column already present).
-            _ = new WeightRepository($"Data Source={legacyDbPath}");
-
-            var id = Guid.NewGuid();
-            await repository.AddAsync(
-                new WeightEntity(id, "alice", new DateTime(2025, 1, 15), 82.5m, false, "migrated fine"));
-
-            (await repository.GetByIdAsync(id, "alice"))!.Comment.Should().Be("migrated fine");
-
-            // The Important column is added too, and works.
-            var importantId = Guid.NewGuid();
-            await repository.AddAsync(
-                new WeightEntity(importantId, "alice", new DateTime(2025, 1, 16), 82m, false, "key day", important: true));
-            (await repository.GetByIdAsync(importantId, "alice"))!.Important.Should().BeTrue();
-
-            // So are FatKg and BoneKg.
-            var fatId = Guid.NewGuid();
-            await repository.AddAsync(
-                new WeightEntity(fatId, "alice", new DateTime(2025, 1, 17), 82m, false, fatKg: 20m, boneKg: 3.2m));
-            var withFat = (await repository.GetByIdAsync(fatId, "alice"))!;
-            withFat.FatKg.Should().Be(20m);
-            withFat.BoneKg.Should().Be(3.2m);
-        }
-        finally
-        {
-            if (File.Exists(legacyDbPath)) File.Delete(legacyDbPath);
-        }
     }
 }

@@ -8,11 +8,13 @@ A personal weight tracking app with an Angular frontend and a .NET backend API.
 |-----------|-----------|----------|
 | Frontend | Angular (PWA) | `code/angular/` |
 | Backend API | .NET 10 (ASP.NET Core) | `code/dotnet/Api/` |
-| Database | SQLite | on a persistent mount on the server (`/opt/me-tracker-data`) |
+| Database | SQLite, schema managed by DbUp migrations | on a persistent mount on the server (`/opt/me-tracker-data`) |
 
 Both run on a Proxmox LXC, each in its own Docker container: the API, and nginx serving the built Angular app. A reverse proxy (the `hosted-caddy` repo) serves them together at `https://me-tracker.gsej.co.uk`, sending `/api/*` to the API and everything else to the frontend.
 
 The API reads and writes a SQLite database file on a persistent host mount (`/opt/me-tracker-data/database`); the matching `.env` with secrets is delivered to the same location by Ansible.
+
+The schema is created and changed by numbered SQL migrations in `code/dotnet/Api/Migrations/`, which the API runs on startup (DbUp).
 
 ## Deployment
 
@@ -42,6 +44,10 @@ To deploy, push to `master` (the box builds from its own clone), then run:
 
 The proxy in `hosted-caddy` is what makes them public; nothing on this box is
 exposed to the internet directly.
+
+Database migrations run when the API starts, so take a backup before deploying a change that
+adds one. If a migration fails, its transaction rolls back and the API doesn't start, so the
+deploy's health check fails and the data is left as it was.
 
 ### Verifying the running build
 
