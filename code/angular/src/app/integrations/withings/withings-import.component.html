@@ -1,0 +1,78 @@
+<!-- Marked so swipes and arrow keys on it never change page. -->
+<dialog
+  #dialog
+  class="m-auto w-[calc(100%-2rem)] max-w-sm rounded-lg bg-white p-0 text-left shadow-lg backdrop:bg-black/40"
+  aria-modal="true"
+  aria-labelledby="withings-import-title"
+  data-no-page-swipe
+  (click)="onDialogClick($event)"
+  (cancel)="onCancel($event)"
+  (close)="closed.emit()"
+>
+  <div class="flex max-h-[80vh] flex-col p-4">
+    <div class="mb-3 flex items-center justify-between">
+      <h3 id="withings-import-title" class="text-base font-semibold text-gray-800">Import older readings</h3>
+      <button
+        type="button"
+        class="-mr-2 flex h-8 w-8 items-center justify-center rounded text-gray-400 hover:text-gray-700"
+        aria-label="Close"
+        (click)="close()"
+      >
+        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+          stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M6 6l12 12M18 6L6 18" />
+        </svg>
+      </button>
+    </div>
+
+    @if (error) {
+      <p class="text-sm text-red-500" role="alert">{{ error }}</p>
+    } @else if (!rows) {
+      <p class="text-sm text-gray-600">Fetching…</p>
+    } @else if (rows.length === 0) {
+      <p class="text-sm text-gray-600">No older readings in the last 30 days</p>
+    } @else {
+      <ul class="min-h-0 overflow-y-auto divide-y divide-gray-200 rounded-md border border-gray-200">
+        @for (row of rows; track $index) {
+          <li>
+            <label class="flex items-start gap-3 px-3 py-2 text-sm">
+              <!-- Enter would otherwise submit the entry form this is inside. -->
+              <input
+                type="checkbox"
+                class="mt-0.5 h-4 w-4 accent-blue-500"
+                [checked]="row.selected"
+                [disabled]="saving || row.result === 'saved'"
+                (change)="row.selected = !row.selected"
+                (keydown.enter)="$event.preventDefault()"
+              />
+              <span class="flex-1">
+                <span class="block text-gray-500">{{ row.when }}</span>
+                <span class="block text-gray-800">
+                  {{ row.reading.weightKg | number: '1.1-2' }} kg
+                  @if (row.reading.fatPercent != null) {
+                    <span>· {{ row.reading.fatPercent | number: '1.1-1' }}% fat</span>
+                  }
+                </span>
+                @if (row.result === 'saved') {
+                  <span class="block text-green-600">Saved</span>
+                } @else if (row.result === 'failed') {
+                  <span class="block text-red-500" role="alert">Couldn't save this one</span>
+                } @else if (row.existing) {
+                  <span class="block text-amber-600">Already have {{ row.existing }} that day</span>
+                }
+              </span>
+            </label>
+          </li>
+        }
+      </ul>
+      <button
+        type="button"
+        class="mt-3 w-full rounded-md bg-blue-500 px-4 py-2 text-white hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-50"
+        [disabled]="saving || selected.length === 0"
+        (click)="import()"
+      >
+        {{ saving ? 'Importing…' : selected.length ? 'Import ' + selected.length : 'Import' }}
+      </button>
+    }
+  </div>
+</dialog>

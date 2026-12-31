@@ -384,4 +384,86 @@ public class WithingsApiTests : IDisposable
 
         bobs!.WeightKg.Should().Be(80m);
     }
+
+    [Fact]
+    public async Task Readings_ReturnsTheLast30Days_NewestFirst()
+    {
+        var factory = WithWithings("alice");
+        await Connect(factory, ApiTestFactory.AliceKey, Tokens("a", Now.AddHours(2)));
+        _withingsClient.GetReadingsAsync("access-a", Now.AddDays(-30), Now, Arg.Any<CancellationToken>())
+            .Returns([Reading(26, 69.9m), Reading(2, 69.25m), Reading(500, 71m)]);
+
+        var readings = await Client(factory, ApiTestFactory.AliceKey)
+            .GetFromJsonAsync<List<WithingsReading>>("/api/withings/readings");
+
+        readings.Should().Equal(Reading(2, 69.25m), Reading(26, 69.9m), Reading(500, 71m));
+    }
+
+    [Fact]
+    public async Task Readings_WithNone_ReturnsAnEmptyList()
+    {
+        var factory = WithWithings("alice");
+        await Connect(factory, ApiTestFactory.AliceKey, Tokens("a", Now.AddHours(2)));
+        _withingsClient.GetReadingsAsync(Arg.Any<string>(), Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Returns(Array.Empty<WithingsReading>());
+
+        var readings = await Client(factory, ApiTestFactory.AliceKey)
+            .GetFromJsonAsync<List<WithingsReading>>("/api/withings/readings");
+
+        readings.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task Readings_WhenTheAccessTokenHasExpired_Refreshes()
+    {
+        var factory = WithWithings("alice");
+        await Connect(factory, ApiTestFactory.AliceKey, Tokens("old", Now.AddSeconds(30)));
+        _withingsClient.RefreshAsync("refresh-old", Arg.Any<CancellationToken>()).Returns(Tokens("new", Now.AddHours(3)));
+        _withingsClient.GetReadingsAsync("access-new", Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Returns([Reading(26, 69.25m)]);
+
+        var readings = await Client(factory, ApiTestFactory.AliceKey)
+            .GetFromJsonAsync<List<WithingsReading>>("/api/withings/readings");
+
+        readings.Should().Equal(Reading(26, 69.25m));
+    }
+
+    [Fact]
+    public async Task Readings_WhenTheRefreshIsRefused_AsksToReconnect()
+    {
+        var factory = WithWithings("alice");
+        await Connect(factory, ApiTestFactory.AliceKey, Tokens("old", Now.AddSeconds(30)));
+        _withingsClient.RefreshAsync("refresh-old", Arg.Any<CancellationToken>()).Throws(new WithingsAuthException("refused"));
+
+        var response = await Client(factory, ApiTestFactory.AliceKey).GetAsync("/api/withings/readings");
+
+        response.StatusCode.Should().Be(HttpStatusCode.Conflict);
+        (await response.Content.ReadFromJsonAsync<WithingsConflict>())!.Reason.Should().Be("reconnect");
+    }
+
+    [Fact]
+    public async Task Readings_WithoutAnApiKey_IsUnauthorized_AndForAUserNotEnabled_IsNotFound()
+    {
+        var factory = WithWithings("alice");
+
+        (await Client(factory, null).GetAsync("/api/withings/readings")).StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        (await Client(factory, ApiTestFactory.BobKey).GetAsync("/api/withings/readings")).StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Readings_UsesOnlyTheCallersTokens()
+    {
+        var factory = WithWithings("alice,bob");
+        await Connect(factory, ApiTestFactory.AliceKey, Tokens("alice", Now.AddHours(2)));
+        await Connect(factory, ApiTestFactory.BobKey, Tokens("bob", Now.AddHours(2)));
+        _withingsClient.GetReadingsAsync("access-alice", Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Returns([Reading(26, 60m)]);
+        _withingsClient.GetReadingsAsync("access-bob", Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Returns([Reading(26, 80m)]);
+
+        var bobs = await Client(factory, ApiTestFactory.BobKey)
+            .GetFromJsonAsync<List<WithingsReading>>("/api/withings/readings");
+
+        bobs.Should().ContainSingle().Which.WeightKg.Should().Be(80m);
+    }
 }

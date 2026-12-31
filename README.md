@@ -134,7 +134,7 @@ its **SSH Agent** tab select that attachment. Check with `ssh-add -l` (`me-track
 ## Withings integration (optional)
 
 The entry page can fill in weight, body fat and bone mass from a Withings scale
-("Fetch from Withings"). It uses the official Withings API, with each user connecting
+("Fetch from Withings"), and import ones missed in the last 30 days. It uses the official Withings API, with each user connecting
 their own Withings account. It is off unless configured.
 
 1. Register a Public API integration app at

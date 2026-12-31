@@ -179,6 +179,10 @@ switched off per user and others can be added alongside it:
 - Frontend: `src/app/integrations/`. `withings/withings-fetch.component` is the button.
   It hands the entry form an `ExternalReading` (`external-reading.ts`) through
   `WeightInputComponent.applyReading`, which only fills in the inputs; saving is unchanged.
+  After a successful fetch it offers "Import older readings" (`withings-import.component`): a
+  window listing `readings`, minus today's, whose ticked ones are saved straight away through
+  `POST /api/weight` with their original dates. Entries don't record their source, so it can only
+  point out days that already have one.
 - Every `/api/withings/*` endpoint answers **404** unless the `Withings__*` config is
   complete and the user has `Users.WithingsEnabled` (an admin sets it on the Users page;
   `WithingsAvailabilityFilter` checks it). The frontend hides the button on 404.
@@ -186,6 +190,8 @@ switched off per user and others can be added alongside it:
   memory for 10 minutes, so an API restart just means starting again). `callback` needs no
   API key or session: `state` identifies the user. It stores the tokens and redirects to the app with
   `?withings=connected|cancelled|failed`. The token exchange sends the client secret.
+- `readings` returns every weigh-in from the last 30 days, newest first; its tokens and errors
+  work like those of `latest`.
 - `latest` returns the newest weigh-in from the last 48 hours (204 if none). The browser
   decides whether it's "today", in local time. Access tokens last about 3 hours. Withings
   issues a **new refresh token on every refresh**, so `latest` saves refreshed tokens

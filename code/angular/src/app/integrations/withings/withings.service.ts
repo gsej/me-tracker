@@ -20,7 +20,7 @@ export const WITHINGS_STATE_KEY = 'withings_state';
 
 /**
  * Calls the API's /api/withings endpoints. They answer 404 when Withings isn't set up for
- * this user, and `latest` answers 409 when the user needs to connect (again).
+ * this user, and `latest` and `readings` answer 409 when the user needs to connect (again).
  * Also remembers the last known state in localStorage, so the UI can show it before
  * `status` answers.
  */
@@ -49,6 +49,11 @@ export class WithingsService {
     return this.http.get<WithingsReading | null>(`${this.baseUrl}/latest`, { observe: 'response' });
   }
 
+  /** Every weigh-in from the last 30 days, newest first. */
+  readings(): Observable<WithingsReading[]> {
+    return this.http.get<WithingsReading[]>(`${this.baseUrl}/readings`);
+  }
+
   /** The last known state, or 'hidden' if none (or an unknown one) is saved. */
   getCachedState(): WithingsState {
     const value = localStorage.getItem(WITHINGS_STATE_KEY);
@@ -58,4 +63,9 @@ export class WithingsService {
   setCachedState(state: WithingsState): void {
     localStorage.setItem(WITHINGS_STATE_KEY, state);
   }
+}
+
+/** Whether `date` falls on today's date in the browser's time zone. */
+export function isToday(date: Date): boolean {
+  return date.toDateString() === new Date().toDateString();
 }

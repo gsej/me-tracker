@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { BehaviorSubject, Observable } from 'rxjs';
-import { tap } from 'rxjs/operators';
+import { BehaviorSubject, Observable, concat, of } from 'rxjs';
+import { catchError, finalize, map, tap } from 'rxjs/operators';
 import { SettingsService } from '../settings/settings.service';
 import { WeightReportService } from './weight-report.service';
 import { WeightSummaryService } from './weight-summary.service';
@@ -17,6 +17,14 @@ export interface WeightRecord {
   fatKg?: number | null;
   /** Bone mass in kg (an occasional reading); null/absent when not measured. */
   boneKg?: number | null;
+}
+
+/** A reading taken earlier, to be saved with its own date (see addPastReadings). */
+export interface PastReading {
+  date: string;
+  weightKg: number;
+  fatPercent: number | null;
+  boneKg: number | null;
 }
 
 export interface WeightsCollection {
@@ -104,6 +112,37 @@ export class WeightService {
           this.refreshAll();
         })
       );
+  }
+
+  /** The records as the API holds them (UTC dates), without touching what the pages show. */
+  getWeightRecords(): Observable<WeightRecord[]> {
+    return this.http
+      .get<WeightsCollection>(`${this.apiUrl}/api/weights`)
+      .pipe(map((data) => data.weightRecords));
+  }
+
+  /**
+   * Saves readings with their own dates, one after another. Emits for each, in order, whether
+   * it was saved; one failing doesn't stop the rest. The pages are refreshed once, at the end.
+   */
+  addPastReadings(readings: PastReading[]): Observable<boolean> {
+    const saves = readings.map((reading) =>
+      this.http
+        .post<void>(`${this.apiUrl}/api/weight`, {
+          date: reading.date,
+          weight: reading.weightKg,
+          bodyFatPercent: reading.fatPercent,
+          boneKg: reading.boneKg,
+        })
+        .pipe(
+          map(() => true),
+          catchError((error) => {
+            console.error('Error saving an older reading:', error);
+            return of(false);
+          }),
+        ),
+    );
+    return concat(...saves).pipe(finalize(() => this.refreshAll()));
   }
 
   updateComment(weightId: string, comment: string | null, important: boolean): Observable<void> {

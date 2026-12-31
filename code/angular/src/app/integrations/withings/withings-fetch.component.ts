@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, EventEmitter, OnInit, Output } from '@angular/core';
 import { Router } from '@angular/router';
 import { ExternalReading } from '../external-reading';
-import { WithingsService, WithingsState } from './withings.service';
+import { WithingsImportComponent } from './withings-import.component';
+import { WithingsService, WithingsState, isToday } from './withings.service';
 
 /** Messages for the `?withings=` result the API's OAuth callback redirects back with. */
 const CONNECT_RESULTS: Record<string, string> = {
@@ -12,12 +13,14 @@ const CONNECT_RESULTS: Record<string, string> = {
 
 /**
  * "Fetch from Withings" for the entry form. Emits today's weigh-in as an ExternalReading; it
- * never saves anything. Hidden when Withings isn't set up for this user (the API answers 404),
+ * never saves anything itself. After a fetch it also offers to import older readings
+ * (WithingsImportComponent). Hidden when Withings isn't set up for this user (the API answers 404),
  * and offers "Connect Withings" when the user isn't connected. Starts from the last known
  * state (localStorage) so the button doesn't wait for `status`, then corrects it.
  */
 @Component({
   selector: 'app-withings-fetch',
+  imports: [WithingsImportComponent],
   templateUrl: './withings-fetch.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
 })
@@ -27,6 +30,9 @@ export class WithingsFetchComponent implements OnInit {
   state: WithingsState;
   busy = false;
   message: string | null = null;
+  /** Offer older readings: once a fetch has worked, whether or not it found one for today. */
+  offerImport = false;
+  importOpen = false;
 
   constructor(
     private withings: WithingsService,
@@ -67,6 +73,7 @@ export class WithingsFetchComponent implements OnInit {
     this.withings.latest().subscribe({
       next: (response) => {
         this.busy = false;
+        this.offerImport = true;
         const reading = response.body;
         if (!reading || !isToday(new Date(reading.date))) {
           this.message = 'No Withings data for today';
@@ -83,13 +90,25 @@ export class WithingsFetchComponent implements OnInit {
       error: (error) => {
         this.busy = false;
         if (error.status === 409) {
-          this.setState('disconnected');
-          this.message = 'Withings needs connecting again';
+          this.needsReconnecting();
         } else {
           this.message = 'Could not fetch from Withings';
         }
       },
     });
+  }
+
+  onImported(count: number) {
+    this.importOpen = false;
+    this.message = `Imported ${count} older ${count === 1 ? 'reading' : 'readings'}`;
+  }
+
+  /** Withings no longer accepts the connection: back to "Connect Withings". */
+  needsReconnecting() {
+    this.importOpen = false;
+    this.offerImport = false;
+    this.setState('disconnected');
+    this.message = 'Withings needs connecting again';
   }
 
   private setState(state: WithingsState) {
@@ -110,14 +129,4 @@ export class WithingsFetchComponent implements OnInit {
       replaceUrl: true,
     });
   }
-}
-
-/** Whether `date` falls on today's date in the browser's time zone. */
-function isToday(date: Date): boolean {
-  const now = new Date();
-  return (
-    date.getFullYear() === now.getFullYear() &&
-    date.getMonth() === now.getMonth() &&
-    date.getDate() === now.getDate()
-  );
 }

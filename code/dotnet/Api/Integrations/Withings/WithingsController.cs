@@ -11,7 +11,7 @@ public record WithingsStatus(bool Connected);
 
 public record WithingsConnectResponse(string Url);
 
-/// <summary>Why <c>latest</c> answered 409: never connected, or Withings no longer accepts the tokens.</summary>
+/// <summary>Why <c>latest</c> or <c>readings</c> answered 409: never connected, or Withings no longer accepts the tokens.</summary>
 public record WithingsConflict(string Reason);
 
 /// <summary>
@@ -29,6 +29,9 @@ public class WithingsController : ControllerBase
 
     /// <summary>How far back <c>latest</c> looks. The browser decides whether the reading is "today".</summary>
     public static readonly TimeSpan LatestWindow = TimeSpan.FromHours(48);
+
+    /// <summary>How far back <c>readings</c> looks.</summary>
+    public static readonly TimeSpan ReadingsWindow = TimeSpan.FromDays(30);
 
     /// <summary>Refresh the access token if it expires within this long, rather than let a call fail.</summary>
     public static readonly TimeSpan RefreshMargin = TimeSpan.FromMinutes(1);
@@ -120,13 +123,32 @@ public class WithingsController : ControllerBase
 
     /// <summary>
     /// The calling user's latest weigh-in from the last <see cref="LatestWindow"/>: 200 with the
-    /// reading, 204 if there is none, 409 if the user must (re)connect, 502 if Withings fails.
-    /// Refreshes the access token when needed, saving the new tokens straight away (Withings
-    /// replaces the refresh token on every refresh).
+    /// reading, 204 if there is none. Fails as <see cref="RespondWithReadingsAsync"/> says.
     /// </summary>
     [HttpGet("latest")]
     [ServiceFilter(typeof(ApiKeyAuthFilter))]
-    public async Task<IActionResult> GetLatest()
+    public Task<IActionResult> GetLatest() =>
+        RespondWithReadingsAsync(LatestWindow, readings =>
+            readings.MaxBy(reading => reading.Date) is { } latest ? Ok(latest) : NoContent());
+
+    /// <summary>
+    /// The calling user's weigh-ins from the last <see cref="ReadingsWindow"/>, newest first, for
+    /// importing ones that were missed. Fails as <see cref="RespondWithReadingsAsync"/> says.
+    /// </summary>
+    [HttpGet("readings")]
+    [ServiceFilter(typeof(ApiKeyAuthFilter))]
+    public Task<IActionResult> GetReadings() =>
+        RespondWithReadingsAsync(ReadingsWindow, readings =>
+            Ok(readings.OrderByDescending(reading => reading.Date)));
+
+    /// <summary>
+    /// Fetches the calling user's weigh-ins from the last <paramref name="window"/> and answers with
+    /// <paramref name="respond"/>, or 409 if the user must (re)connect, or 502 if Withings fails.
+    /// Refreshes the access token when needed, saving the new tokens straight away (Withings
+    /// replaces the refresh token on every refresh).
+    /// </summary>
+    private async Task<IActionResult> RespondWithReadingsAsync(
+        TimeSpan window, Func<IReadOnlyList<WithingsReading>, IActionResult> respond)
     {
         var userId = UserId;
         var cancellationToken = HttpContext.RequestAborted;
@@ -144,20 +166,16 @@ public class WithingsController : ControllerBase
                 tokens = await RefreshAsync(userId, tokens, cancellationToken);
             }
 
-            IReadOnlyList<WithingsReading> readings;
             try
             {
-                readings = await _client.GetReadingsAsync(tokens.AccessToken, now - LatestWindow, now, cancellationToken);
+                return respond(await _client.GetReadingsAsync(tokens.AccessToken, now - window, now, cancellationToken));
             }
             catch (WithingsAuthException)
             {
                 // The token can be revoked or expired early; one refresh and retry before giving up.
                 tokens = await RefreshAsync(userId, tokens, cancellationToken);
-                readings = await _client.GetReadingsAsync(tokens.AccessToken, now - LatestWindow, now, cancellationToken);
+                return respond(await _client.GetReadingsAsync(tokens.AccessToken, now - window, now, cancellationToken));
             }
-
-            var latest = readings.MaxBy(reading => reading.Date);
-            return latest == null ? NoContent() : Ok(latest);
         }
         catch (WithingsAuthException ex)
         {
